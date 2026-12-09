@@ -2487,3 +2487,12 @@ h1 em, h2 em, #view-title em { font-family: var(--font-serif); font-style: itali
   .lb li { grid-template-columns: 30px 1fr 44px; grid-template-areas: "p w m" "p b b"; row-gap: 6px; }
   .lb-pos { grid-area: p; } .lb-who { grid-area: w; } .lb-bar { grid-area: b; } .lb-n { display: none; } .lb-n.big { display: block; grid-area: m; }
 }
+
+/* ===== Slots de assets (imagens opcionais; sem arquivo, cai no emoji/gradiente) ===== */
+.ast { width: 1.15em; height: 1.15em; object-fit: contain; vertical-align: -0.2em; display: inline-block; }
+.ast.med { width: 26px; height: 26px; }
+.pl-selo img, .hud-selo img { width: 100%; height: 100%; object-fit: contain; }
+html::after { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background: url("../assets/bg/app-bg.webp") center / cover no-repeat; opacity: .5; }
+.hud-top { background: linear-gradient(120deg, rgb(var(--royal-rgb) / .38), rgb(23 23 23 / .82) 60%), url("../assets/bg/hud.webp") center / cover no-repeat; }
+.gh-pat { width: 96px; height: 96px; object-fit: contain; float: right; }

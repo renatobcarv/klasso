@@ -7,7 +7,7 @@ import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div
 import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
-import { confete, tocar, vibrar, faisca, sequencia, ontem, selosDe, SELOS, somLigado, alternarSom } from './placar-fx.js';
+import { confete, tocar, vibrar, faisca, sequencia, ontem, selosDe, SELOS, somLigado, alternarSom, MEDALHA, CHAMA } from './placar-fx.js';
 
 const COLL = 'placar';
 export const METAS_PADRAO = { ligacoes: 30, atendidas: 15, atencao: 5, matriculas: 1, posts: 2, faturamento: 0 };
@@ -170,7 +170,7 @@ function hudJogador(d, m, r, rs) {
   const stat = (v, l) => `<div class="hud-stat"><b>${v}</b><small>${l}</small></div>`;
   return `<section class="hud-top">
     <div class="hud-id"><span class="hud-av">${esc(inic(euNome()))}</span><div><p class="hj-k">Seu dia</p><h2>${esc(euNome())}</h2>${navDia(d)}</div></div>
-    <div class="hud-stats">${anelMini(p, Math.round(p * 100) + '%')}${stat(pos ? pos + 'º' : '—', `de ${rs.length || 1} no placar`)}${stat('🔥 ' + seq.dias, seq.dias === 1 ? 'dia seguido' : 'dias seguidos')}${stat(nSel + '/5', 'selos hoje')}</div>
+    <div class="hud-stats">${anelMini(p, Math.round(p * 100) + '%')}${stat(pos ? pos + 'º' : '—', `de ${rs.length || 1} no placar`)}${stat(CHAMA() + ' ' + seq.dias, seq.dias === 1 ? 'dia seguido' : 'dias seguidos')}${stat(nSel + '/5', 'selos hoje')}</div>
     <div class="hud-acts"><button class="btn sm ghost" data-act="som" aria-pressed="${somLigado()}" title="Som">${somLigado() ? '🔊' : '🔇'}</button>${ed ? `<button class="btn sm" data-act="meudia">Meu dia</button><button class="btn primary" data-act="matricula">${ICON.plus} Registrar matrícula</button>` : ''}</div>
   </section>`;
 }
@@ -216,8 +216,8 @@ function leaderboard(d, rs) {
   return `<section class="card hud-lb"><header class="hud-h"><div><p class="hj-k">Placar do dia</p><h3>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h3></div></header>
     ${rs.length ? `<div class="lb-head"><span>#</span><span>Pessoa</span><span>Progresso do dia</span><span>Lig.</span><span>Atenção</span><span>Matr.</span></div><ol class="lb">${rs.map((r, i) => {
       const mp = metasDe(r.pessoaId); const p = progressoDia(r, mp); const seq = sequencia(r.pessoaId, mp.ligacoes, d); const sel = selosDe(r, rs, mp.ligacoes); const on = ontem(r.pessoaId, d); const x = on ? (r.ligacoes || 0) - on.ligacoes : null;
-      return `<li class="${r.pessoaId === euId() ? 'eu' : ''}${i < 3 ? ' top t' + (i + 1) : ''}"><span class="lb-pos">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
-        <span class="lb-who"><span class="hud-av sm">${esc(inic(r.pessoa))}</span><span><b>${esc(r.pessoa || '—')}</b><small>${seq.dias ? `🔥${seq.dias} ` : ''}${sel.map((id) => SELOS[id].icone).join('')}${i >= 3 && x !== null && x > 0 ? ` <em>▲ +${x} que no último dia</em>` : ''}</small></span></span>
+      return `<li class="${r.pessoaId === euId() ? 'eu' : ''}${i < 3 ? ' top t' + (i + 1) : ''}"><span class="lb-pos">${i < 3 ? MEDALHA(i) : i + 1}</span>
+        <span class="lb-who"><span class="hud-av sm">${esc(inic(r.pessoa))}</span><span><b>${esc(r.pessoa || '—')}</b><small>${seq.dias ? `${CHAMA()}${seq.dias} ` : ''}${sel.map((id) => SELOS[id].icone).join('')}${i >= 3 && x !== null && x > 0 ? ` <em>▲ +${x} que no último dia</em>` : ''}</small></span></span>
         <span class="lb-bar"><span class="pl-bar${p >= 1 ? ' ok' : ''}"><span style="width:${Math.round(Math.min(1, p) * 100)}%"></span></span><small>${Math.round(p * 100)}%</small></span>
         <span class="lb-n">${num(r.ligacoes || 0)}</span><span class="lb-n">${num(r.atencao || 0)}</span><span class="lb-n big">${num(nMat(r))}</span></li>`; }).join('')}</ol>` : '<p class="muted">Ninguém lançou números neste dia.</p>'}
   </section>`;

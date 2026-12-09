@@ -27,7 +27,7 @@ export function render() {
   <div class="game-grid">
     <section class="game-hero" aria-label="Patente atual">
       <div class="gh-top"><span class="gh-chip">Nível ${g.level} · ${g.rankIdx + 1}/${RANKS.length}</span><span class="gh-chip dark">${num(g.xp)} XP</span></div>
-      <p class="gh-kicker">Patente</p>
+      <img class="gh-pat" src="assets/patentes/patente-${String(g.rankIdx + 1).padStart(2, '0')}.png" alt="" onerror="this.remove()"><p class="gh-kicker">Patente</p>
       <h2 class="gh-rank">${esc(g.rank.nome)}</h2>
       ${tit ? `<p class="gh-title">Título: <b>${esc(tit.nome)}</b></p>` : ''}
       <p class="gh-lema">${esc(g.rank.sentido)}</p>
