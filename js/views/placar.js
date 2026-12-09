@@ -7,6 +7,7 @@ import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div
 import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
+import { confete, tocar, vibrar, faisca, sequencia, ontem, selosDe, SELOS, somLigado, alternarSom } from './placar-fx.js';
 
 const COLL = 'placar';
 export const METAS_PADRAO = { ligacoes: 30, atendidas: 15, atencao: 5, matriculas: 1, posts: 2, faturamento: 0 };
@@ -17,6 +18,7 @@ const ETAPAS = [
 ];
 
 let dia = null; // dia em exibição (a coordenação pode voltar no tempo)
+let ultimo = null; // último contador tocado, para animar só ele
 
 const papel = () => auth.member?.role || null;
 const gestor = () => isFull(papel());
@@ -42,25 +44,46 @@ function barra(v, meta) {
   return `<div class="pl-bar${meta && v >= meta ? ' ok' : ''}"><span style="width:${(p * 100).toFixed(0)}%"></span></div>`;
 }
 
-function contador(k, rot, sub, v, meta, editavel) {
-  return `<div class="pl-cont${meta && v >= meta ? ' bateu' : ''}">
+// Meta em degraus: 30 ligações viram 6 conquistas de 5. A ligação começa com o degrau "dia aberto" já aceso.
+function passoDe(k, meta) { if (!meta) return 1; if (k === 'ligacoes') return meta / 5 <= 10 ? 5 : Math.ceil(meta / 10); return Math.max(1, Math.ceil(meta / 10)); }
+function degraus(k, v, meta, checkin) {
+  if (!meta) return '';
+  const passo = passoDe(k, meta); const n = Math.ceil(meta / passo);
+  const cheios = Math.min(n, Math.floor(v / passo)); const extra = checkin ? 1 : 0;
+  const novo = ultimo && ultimo.k === k && ultimo.sobe && Math.floor(v / passo) > Math.floor((v - 1) / passo) ? cheios - 1 : -1;
+  const segs = (checkin ? ['<i class="on ini" title="Dia aberto"></i>'] : []).concat(Array.from({ length: n }, (_, i) => `<i class="${i < cheios ? 'on' : ''}${i === novo ? ' novo' : ''}${i === cheios && v < meta ? ' prox' : ''}"></i>`));
+  return `<div class="pl-deg${v >= meta ? ' ok' : ''}" style="--n:${n + extra}">${segs.join('')}</div><small class="pl-deg-t">Degrau ${Math.min(n, cheios) + extra} de ${n + extra}${passo > 1 && v < meta ? ` · próximo em ${passo - (v % passo)}` : ''}</small>`;
+}
+function retaFinal(v, meta) {
+  if (!meta || v >= meta) return v >= meta && meta ? '<p class="pl-reta ok">Meta batida! 🎯</p>' : '';
+  return v / meta >= 0.8 ? `<p class="pl-reta">Faltam ${num(meta - v)}. Reta final! 🔥</p>` : '';
+}
+function contador(k, rot, sub, v, meta, editavel, checkin) {
+  const pulso = ultimo && ultimo.k === k ? (ultimo.sobe ? ' sobe' : ' desce') : '';
+  return `<div class="pl-cont${meta && v >= meta ? ' bateu' : ''}${meta && v < meta && v / meta >= 0.8 ? ' reta' : ''}">
     <div class="pl-ch"><b>${rot}</b><small>${sub}</small></div>
     <div class="pl-num">${editavel ? `<button class="pl-b" data-menos="${k}" aria-label="Menos ${rot}">−</button>` : ''}
-      <output>${num(v)}</output>
+      <output class="${pulso}">${num(v)}</output>
       ${editavel ? `<button class="pl-b mais" data-mais="${k}" aria-label="Mais ${rot}">+</button>` : ''}</div>
     <div class="pl-meta">${meta ? `meta ${num(meta)}${v >= meta ? ' · batida' : ` · faltam ${num(meta - v)}`}` : 'sem meta'}</div>
-    ${barra(v, meta)}</div>`;
+    ${degraus(k, v, meta, k === 'ligacoes' && checkin)}${retaFinal(v, meta)}</div>`;
 }
 
 function minhaArea(d, m) {
   const r = meu(d);
   const ed = d === today();
   const mats = r.matriculas || [];
+  const seq = sequencia(euId(), m.ligacoes, d);
+  const on = ontem(euId(), d);
+  const selos = selosDe(r, doDia(d), m.ligacoes);
+  const dif = (a, b, rot) => { const x = a - b; return x > 0 ? `<span class="up">▲ +${num(x)} ${rot}</span>` : x === 0 ? `<span>= ${rot} empatado</span>` : `<span class="down">faltam ${num(-x)} ${rot} para superar</span>`; };
   return `<section class="card pl-eu">
-    <header class="card-head"><div><p class="hj-k">Seu dia${ed ? '' : ' · ' + fmtDateLong(d)}</p><h2>${esc(euNome())}</h2></div>
-      ${ed ? `<button class="btn primary" data-act="matricula">${ICON.plus} Registrar matrícula</button>` : ''}</header>
+    <header class="card-head"><div><p class="hj-k">Seu dia${ed ? '' : ' · ' + fmtDateLong(d)}</p><h2>${esc(euNome())}${seq.dias ? ` <span class="pl-seq" title="Dias seguidos batendo a meta de ligações${seq.protegido ? ' (1 falta protegida)' : ''}">🔥 ${seq.dias} dia${seq.dias > 1 ? 's' : ''}</span>` : ''}</h2></div>
+      <div class="pl-eu-acts"><button class="btn sm ghost" data-act="som" aria-pressed="${somLigado()}" title="Som">${somLigado() ? '🔊' : '🔇'}</button>${ed ? `<button class="btn sm" data-act="meudia">Meu dia</button><button class="btn primary" data-act="matricula">${ICON.plus} Registrar matrícula</button>` : ''}</div></header>
+    ${on ? `<p class="pl-vs"><b>Você vs. seu último dia:</b> ${dif(r.ligacoes || 0, on.ligacoes, 'ligações')} ${dif(r.atencao || 0, on.atencao, 'atenção')} ${dif(mats.length, on.matriculas, 'matrículas')}</p>` : ''}
+    ${selos.length ? `<div class="pl-selos">${selos.map((id) => seloHTML(id)).join('')}</div>` : ''}
     <div class="pl-conts">
-      ${ETAPAS.map(([k, rot, sub]) => contador(k, rot, sub, r[k] || 0, m[k], ed)).join('')}
+      ${ETAPAS.map(([k, rot, sub]) => contador(k, rot, sub, r[k] || 0, m[k], ed, !!r.checkin)).join('')}
       <div class="pl-cont mat${mats.length >= m.matriculas && m.matriculas ? ' bateu' : ''}">
         <div class="pl-ch"><b>Matrículas</b><small>fechadas hoje</small></div>
         <div class="pl-num"><output>${num(mats.length)}</output></div>
@@ -74,6 +97,11 @@ function minhaArea(d, m) {
   </section>`;
 }
 
+function seloHTML(id) {
+  const s = SELOS[id];
+  return `<span class="pl-selo" title="${esc(s.faz)}"><i><img src="${s.img}" alt="" onerror="this.replaceWith(document.createTextNode('${s.icone}'))"></i>${esc(s.nome)}</span>`;
+}
+
 function taxas(r) {
   const t = [['atenderam', div(r.atendidas, r.ligacoes)], ['deram atenção', div(r.atencao, r.atendidas)], ['matricularam', div(nMat(r), r.atencao)]];
   return t.map(([l, v]) => `<span><b>${v === null ? '—' : pct(v, 0)}</b> ${l}</span>`).join('');
@@ -84,13 +112,18 @@ function placar(d, m) {
   if (!gestor() && !rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
   rs.sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0));
   const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
+  const pod = rs.slice(0, 3); const resto = rs.slice(3);
+  const linhaP = (r, pos) => { const seq = sequencia(r.pessoaId, m.ligacoes, d); const sel = selosDe(r, rs, m.ligacoes);
+    return `<div class="pl-pd p${pos}${r.pessoaId === euId() ? ' eu' : ''}"><span class="pl-pd-pos">${['🥇', '🥈', '🥉'][pos - 1]}</span><b>${esc(r.pessoa || '—')}</b>
+      <span class="pl-pd-n">${num(nMat(r))}<small> matr.</small></span><small>${num(r.ligacoes || 0)} lig · ${num(r.atencao || 0)} atenção</small>
+      <span class="pl-pd-x">${seq.dias ? `🔥${seq.dias}` : ''} ${sel.map((id) => SELOS[id].icone).join('')}</span><div class="pl-pd-step"></div></div>`; };
+  const linhaR = (r) => { const on = ontem(r.pessoaId, d); const x = on ? (r.ligacoes || 0) - on.ligacoes : null;
+    return `<li class="${r.pessoaId === euId() ? 'eu' : ''}"><b>${esc(r.pessoa || '—')}</b><span>${num(r.ligacoes || 0)} lig · ${num(r.atencao || 0)} atenção · ${num(nMat(r))} matr.</span>
+      <em class="${x > 0 ? 'up' : ''}">${x === null ? 'primeiro dia' : x > 0 ? `▲ +${x} que no último dia` : x === 0 ? 'igual ao último dia' : 'bora virar'}</em></li>`; };
   return `<section class="card pl-rank">
     <header class="card-head"><div><p class="hj-k">Placar do dia</p><h2>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h2></div></header>
-    ${rs.length ? `<div class="table-wrap"><table class="tbl pl-tbl"><thead><tr><th>#</th><th>Pessoa</th><th class="r">Ligações</th><th class="r">Atenderam</th><th class="r">Atenção</th><th class="r">Matrículas</th></tr></thead><tbody>
-      ${rs.map((r, i) => `<tr class="${r.pessoaId === euId() ? 'eu' : ''}"><td>${i === 0 && lider ? '🏆' : i + 1}</td><td>${esc(r.pessoa || '—')}</td>
-        ${['ligacoes', 'atendidas', 'atencao'].map((k) => `<td class="r${m[k] && (r[k] || 0) >= m[k] ? ' ok' : ''}">${num(r[k] || 0)}</td>`).join('')}
-        <td class="r big${m.matriculas && nMat(r) >= m.matriculas ? ' ok' : ''}">${num(nMat(r))}</td></tr>`).join('')}
-    </tbody></table></div>` : '<p class="muted">Ninguém lançou números neste dia.</p>'}
+    ${rs.length ? `<div class="pl-podio">${[pod[1] && linhaP(pod[1], 2), pod[0] && linhaP(pod[0], 1), pod[2] && linhaP(pod[2], 3)].filter(Boolean).join('')}</div>
+      ${resto.length ? `<p class="pl-resto-t">Cada um contra si mesmo</p><ul class="pl-resto">${resto.map(linhaR).join('')}</ul>` : ''}` : '<p class="muted">Ninguém lançou números neste dia.</p>'}
   </section>`;
 }
 
@@ -137,6 +170,7 @@ function hero(d) {
         ${d !== t ? '<button class="btn sm" data-dia="0">Hoje</button>' : ''}</div>
       ${gestor() ? `<div class="pl-hero-acts"><button class="btn sm" data-act="resumo">Resumo do dia</button><button class="btn sm primary" data-act="metas">Editar metas</button></div>` : ''}
     </div>
+    ${(() => { const r = somaPeriodo(ws, addDays(ws, 6)); const f = Math.max(0, (mt.semana.matriculas || 0) - r.matriculas); return mt.semana.matriculas ? `<p class="pl-coletivo">${f ? `O time está a <b>${num(f)} matrícula${f > 1 ? 's' : ''}</b> da meta da semana. Cada ligação empurra essa barra.` : '<b>Meta da semana batida pelo time!</b> 🏆'}</p>` : ''; })()}
     <div class="pl-metas">${metaCard('Meta do dia', 'time inteiro', somaPeriodo(d, d), mt.dia)}${metaCard('Meta da semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, somaPeriodo(ws, addDays(ws, 6)), mt.semana)}</div>
   </section>`;
 }
@@ -213,7 +247,7 @@ function matriculaDialog(ctx, idx) {
       if (atual) mats[idx] = x; else mats.push(x);
       salvar({ ...r, matriculas: mats });
       ctx.refresh();
-      if (!atual) setTimeout(() => comemorar(x), 60);
+      if (!atual) { confete(1.6); tocar('matricula'); vibrar([40, 60, 40, 60, 90]); setTimeout(() => comemorar(x), 60); }
     },
     onDelete: atual ? () => { const mats = r.matriculas.filter((_, i) => i !== idx); salvar({ ...r, matriculas: mats }); ctx.refresh(); } : null,
     deleteLabel: 'Remover matrícula',
@@ -260,6 +294,23 @@ function resumoDialog() {
   });
 }
 
+function meuDiaDialog() {
+  const d = today(); const r = meu(d); const m = metas(); const seq = sequencia(euId(), m.ligacoes, d); const sel = selosDe(r, doDia(d), m.ligacoes);
+  const pos = doDia(d).filter((x) => x.ligacoes || nMat(x)).sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0)).findIndex((x) => x.pessoaId === euId()) + 1;
+  const on = ontem(euId(), d);
+  const txt = [`🏁 Meu dia ${fmtDate(d)} — ${euNome()}`, `📞 ${r.ligacoes || 0} ligações · ✅ ${r.atendidas || 0} atenderam · 👂 ${r.atencao || 0} deram atenção · 🎓 ${nMat(r)} matrícula(s)`,
+    seq.dias ? `🔥 ${seq.dias} dia(s) seguidos batendo a meta` : '', sel.length ? `🏅 ${sel.map((id) => SELOS[id].nome).join(', ')}` : '', on && (r.ligacoes || 0) > on.ligacoes ? `📈 +${(r.ligacoes || 0) - on.ligacoes} ligações que no último dia` : ''].filter(Boolean).join('\n');
+  openDialog({
+    title: 'Seu dia em 1 tela',
+    html: `<div class="pl-card-dia"><p class="hj-k">${esc(fmtDateLong(d))}</p><h3>${esc(euNome())}</h3>
+      <div class="pl-cd-nums"><div><b>${num(r.ligacoes || 0)}</b><small>ligações</small></div><div><b>${num(r.atencao || 0)}</b><small>atenção</small></div><div><b>${num(nMat(r))}</b><small>matrículas</small></div></div>
+      ${pos ? `<p class="pl-cd-pos">${pos}º no placar de hoje</p>` : ''}${seq.dias ? `<p>🔥 ${seq.dias} dia(s) seguidos batendo a meta</p>` : ''}
+      ${sel.length ? `<div class="pl-selos">${sel.map(seloHTML).join('')}</div>` : '<p class="muted">Amanhã tem selo esperando por você.</p>'}</div>`,
+    saveLabel: 'Compartilhar no WhatsApp',
+    onSave: () => { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener'); },
+  });
+}
+
 function metasDialog(ctx) {
   const m = metas(); const s = store.settings(); const mt = metasTime();
   openDialog({
@@ -294,17 +345,30 @@ function metasDialog(ctx) {
 }
 
 export function mount(root, ctx) {
+  // Progresso inicial: abrir o placar no dia já acende o degrau "dia aberto".
+  if (!gestor() && dia === today()) { const r = meu(today()); if (!r.checkin) setTimeout(() => salvar({ ...r, checkin: new Date().toISOString() }), 0); }
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const ds = b.dataset;
     if (ds.dia != null) { const n = Number(ds.dia); dia = n === 0 ? today() : addDays(dia, n); if (dia > today()) dia = today(); return ctx.refresh(); }
     if (ds.mais || ds.menos) {
-      const k = ds.mais || ds.menos; const r = meu(today());
+      const k = ds.mais || ds.menos; const r = meu(today()); const m = metas();
       const v = Math.max(0, (r[k] || 0) + (ds.mais ? 1 : -1));
-      salvar({ ...r, [k]: v });
-      if (ds.mais && k === 'ligacoes' && v === metas().ligacoes) toast('Meta de ligações batida! 🔥');
-      return ctx.refresh();
+      const agora = new Date().toISOString(); const novo = { ...r, [k]: v, checkin: r.checkin || agora };
+      if (ds.mais && k === 'ligacoes') { novo.ligTs = [...(r.ligTs || []), agora].slice(-200); if (!r.primeiraEm) novo.primeiraEm = agora; if (v === m.ligacoes && !r.bateuEm) novo.bateuEm = agora; }
+      salvar(novo); ultimo = { k, sobe: !!ds.mais };
+      if (ds.mais) {
+        faisca(b); vibrar(10);
+        const passo = passoDe(k, m[k]);
+        if (m[k] && v === m[k]) { confete(1); tocar('meta'); vibrar([30, 50, 30]); toast(`Meta de ${k === 'ligacoes' ? 'ligações' : k === 'atendidas' ? 'atendidas' : 'atenção'} batida! 🎯`); }
+        else if (m[k] && v < m[k] && v % passo === 0) { tocar('degrau'); confete(0.25); }
+        else tocar('tick');
+      }
+      ctx.refresh(); setTimeout(() => { ultimo = null; }, 700);
+      return;
     }
+    if (ds.act === 'som') { const on = alternarSom(); toast(on ? 'Som ligado.' : 'Som desligado.'); return ctx.refresh(); }
+    if (ds.act === 'meudia') return meuDiaDialog();
     if (ds.posts) { const p = postsDia(today()) || { id: idDe(today(), 'posts'), data: today(), tipo: 'posts', feitos: 0 }; store.put(COLL, { ...p, feitos: Math.max(0, (p.feitos || 0) + Number(ds.posts)) }); return ctx.refresh(); }
     if (ds.editar != null) return matriculaDialog(ctx, Number(ds.editar));
     if (ds.act === 'matricula') return matriculaDialog(ctx);
