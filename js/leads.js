@@ -62,6 +62,7 @@ export function productDialog(p, ctx) {
     fields: [
       { name: 'nome', label: 'Nome do produto', value: p.nome, required: true, placeholder: 'ex.: Injetáveis · à vista', full: true },
       { name: 'cursoId', label: 'Curso', type: 'select', options: courseOpts('Nenhum'), value: p.cursoId },
+      { name: 'tipo', label: 'Tipo de curso', type: 'select', options: [['rapido', 'Curso rápido'], ['tecnico', 'Curso técnico'], ['outro', 'Outro']], value: p.tipo || ((Number(p.parcelas) || 0) >= 12 ? 'tecnico' : 'rapido'), hint: 'Cada tipo tem a sua meta no Placar.' },
       { name: 'valor', label: 'Valor (R$)', type: 'number', value: p.valor },
       { name: 'formaPagamento', label: 'Forma de pagamento', type: 'select', options: ['', ...FORMAS], value: p.formaPagamento || '' },
       { name: 'parcelas', label: 'Parcelas', type: 'number', value: p.parcelas },

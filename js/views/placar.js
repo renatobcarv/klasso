@@ -18,7 +18,8 @@ const ETAPAS = [
 ];
 
 let dia = null; // dia em exibição (a coordenação pode voltar no tempo)
-let ultimo = null; // último contador tocado, para animar só ele
+let ultimo = null; // último contador tocado, para animar só ele (vale para um desenho só)
+let ultToque = 0;
 
 const papel = () => auth.member?.role || null;
 const gestor = () => isFull(papel());
@@ -111,6 +112,22 @@ export function metasTime() {
   const semana = { matriculas: dia.matriculas * 5, ligacoes: dia.ligacoes * 5, faturamento: dia.faturamento * 5, ...(s.metasTime?.semana || {}) };
   return { dia, semana, pessoas: n };
 }
+// Tipos de curso: cada um tem a sua meta (rápido vende muito e barato; técnico vende pouco e vale o ano).
+export const TIPOS = [['rapido', 'Cursos rápidos'], ['tecnico', 'Cursos técnicos'], ['outro', 'Outros']];
+const tipoProduto = (p) => p?.tipo || (p ? ((Number(p.parcelas) || 0) >= 12 ? 'tecnico' : 'rapido') : 'rapido');
+export const tipoDe = (x) => x.tipo || tipoProduto(x.produtoId ? store.get('products', x.produtoId) : null) || (((x.parcelas || 0) >= 12) ? 'tecnico' : 'rapido');
+function metasTipo() { const t = store.settings().metasTipo || {}; return { dia: t.dia || {}, semana: t.semana || {} }; }
+function porTipo(a, b) {
+  const out = { rapido: 0, tecnico: 0, outro: 0 };
+  store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b).forEach((r) => (r.matriculas || []).forEach((x) => { out[tipoDe(x)] = (out[tipoDe(x)] || 0) + 1; }));
+  return out;
+}
+function blocoTipos(d) {
+  const mt = metasTipo(); const ws = weekStart(d); const h = porTipo(d, d); const w = porTipo(ws, addDays(ws, 6));
+  const linhas = TIPOS.filter(([k]) => mt.dia[k] || mt.semana[k] || h[k] || w[k]);
+  if (!linhas.length) return gestor() ? '<p class="hint">Defina metas separadas para cursos rápidos e técnicos em <b>Editar metas</b>.</p>' : '';
+  return `<div class="pl-tipos"><p class="hj-k">Por tipo de curso</p>${linhas.map(([k, nome]) => `<div class="pl-ml"><span>${nome}</span><b>${num(w[k])}<small> / ${mt.semana[k] ? num(mt.semana[k]) : '—'} na semana · hoje ${num(h[k])}${mt.dia[k] ? '/' + num(mt.dia[k]) : ''}</small></b>${barra(w[k], mt.semana[k])}</div>`).join('')}</div>`;
+}
 function somaPeriodo(a, b) {
   const rs = store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b);
   return { matriculas: sum(rs, nMat), ligacoes: sum(rs, (r) => r.ligacoes), faturamento: sum(rs, fatDia) };
@@ -202,7 +219,7 @@ function metasLado(d) {
     return `<div class="hud-meta"><div class="hud-meta-h">${anelMini(p, num(real.matriculas))}<div><p class="hj-k">${tit}</p><b>${meta.matriculas ? (f ? `Faltam ${num(f)} matrícula${f > 1 ? 's' : ''}` : 'Meta batida! 🏆') : 'Defina a meta'}</b><small>${sub} · meta ${num(meta.matriculas)}</small></div></div>
       <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small> / ${num(meta.ligacoes)}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
       ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small> / ${meta.faturamento ? brl(meta.faturamento) : '—'}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
-  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}
+  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}${blocoTipos(d)}
     ${gestor() ? `<div class="hud-meta-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="metas">Editar metas</button><button class="btn sm" data-act="resumo">Resumo do dia</button></div>` : ''}</section>`;
 }
 function selosLado(d, r, m) {
@@ -228,7 +245,8 @@ function rankingDe(d) {
   return rs.sort(ordem);
 }
 
-export function render() {
+export function render() { try { return desenhar(); } finally { ultimo = null; } }
+function desenhar() {
   if (!dia) dia = today();
   const rs = rankingDe(dia);
   const coletivo = (() => { const mt = metasTime(); const ws = weekStart(dia); const r = somaPeriodo(ws, addDays(ws, 6)); const f = Math.max(0, (mt.semana.matriculas || 0) - r.matriculas); return mt.semana.matriculas ? `<p class="pl-coletivo">${f ? `O time está a <b>${num(f)} matrícula${f > 1 ? 's' : ''}</b> da meta da semana. Cada ligação empurra essa barra.` : '<b>Meta da semana batida pelo time!</b> 🏆'}</p>` : ''; })();
@@ -254,6 +272,7 @@ function matriculaDialog(ctx, idx) {
     title: atual ? 'Ajustar matrícula' : 'Registrar matrícula',
     fields: [
       { name: 'produtoId', label: 'Curso / plano', type: 'select', options: [['', ps.length ? 'Escolha o curso' : 'Curso rápido (sem cadastro)'], ...ps.map((p) => [p.id, p.nome + (p.parcelas ? ` · ${p.parcelas}x` : '')])], value: atual?.produtoId || '', full: true },
+      { name: 'tipo', label: 'Tipo de curso', type: 'select', options: TIPOS, value: atual ? tipoDe(atual) : tipoProduto(null), full: true },
       { name: 'valorDia', label: 'Valor pago hoje (R$)', type: 'number', value: atual?.valorDia, hint: 'Entrada, taxa de matrícula ou valor à vista.' },
       { name: 'parcelas', label: 'Parcelas', type: 'number', value: atual?.parcelas },
       { name: 'mensalidade', label: 'Valor da parcela (R$)', type: 'number', value: atual?.mensalidade },
@@ -263,13 +282,13 @@ function matriculaDialog(ctx, idx) {
       form.querySelector('[name=produtoId]').addEventListener('change', (e) => {
         const p = store.get('products', e.target.value); if (!p) return;
         const set = (n, v) => { if (v != null && v !== '') form.querySelector(`[name=${n}]`).value = v; };
-        set('valorDia', p.taxaMatricula ?? p.valor); set('parcelas', p.parcelas); set('mensalidade', p.mensalidade);
+        set('valorDia', p.taxaMatricula ?? p.valor); set('tipo', tipoProduto(p)); set('parcelas', p.parcelas); set('mensalidade', p.mensalidade);
       });
     },
     onSave: (d) => {
       if ([d.valorDia, d.parcelas, d.mensalidade].some((v) => (v ?? 0) < 0)) { toast('Valores não podem ser negativos.', 'bad'); return false; }
       const p = store.get('products', d.produtoId);
-      const x = { produtoId: d.produtoId || '', produto: p?.nome || 'Curso rápido', valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
+      const x = { produtoId: d.produtoId || '', produto: p?.nome || ({ rapido: 'Curso rápido', tecnico: 'Curso técnico', outro: 'Outro' }[d.tipo] || 'Curso rápido'), tipo: d.tipo || 'rapido', valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
       x.contrato = contratoDe(x);
       const mats = [...(r.matriculas || [])];
       if (atual) mats[idx] = x; else mats.push(x);
@@ -380,6 +399,11 @@ function metasDialog(ctx) {
       { name: 's_matriculas', label: 'Matrículas', type: 'number', value: mt.semana.matriculas },
       { name: 's_ligacoes', label: 'Ligações', type: 'number', value: mt.semana.ligacoes },
       { name: 's_faturamento', label: 'Faturamento (R$)', type: 'number', value: mt.semana.faturamento },
+      { type: 'section', label: 'Matrículas por tipo de curso (time inteiro)' },
+      ...TIPOS.flatMap(([k, nome]) => [
+        { name: 'td_' + k, label: nome + ' · dia', type: 'number', value: metasTipo().dia[k] },
+        { name: 'ts_' + k, label: nome + ' · semana', type: 'number', value: metasTipo().semana[k] },
+      ]),
       { type: 'section', label: 'Meta de cada pessoa, por dia' },
       { name: 'ligacoes', label: 'Ligações', type: 'number', value: m.ligacoes },
       { name: 'atendidas', label: 'Atenderam', type: 'number', value: m.atendidas },
@@ -394,7 +418,7 @@ function metasDialog(ctx) {
       const n = (v) => Math.max(0, Number(v) || 0);
       const pick = (pre) => ({ matriculas: n(d[pre + 'matriculas']), ligacoes: n(d[pre + 'ligacoes']), faturamento: n(d[pre + 'faturamento']) });
       const metasDia = { ligacoes: n(d.ligacoes), atendidas: n(d.atendidas), atencao: n(d.atencao), matriculas: n(d.matriculas), posts: n(d.posts), faturamento: n(d.d_faturamento) };
-      store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
+      store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, metasTipo: { dia: Object.fromEntries(TIPOS.map(([k]) => [k, n(d['td_' + k])])), semana: Object.fromEntries(TIPOS.map(([k]) => [k, n(d['ts_' + k])])) }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
       toast('Metas salvas.'); ctx.refresh();
     },
   });
@@ -412,7 +436,9 @@ export function mount(root, ctx) {
       const v = Math.max(0, (r[k] || 0) + (ds.mais ? 1 : -1));
       const agora = new Date().toISOString(); const novo = { ...r, [k]: v, checkin: r.checkin || agora };
       if (ds.mais && k === 'ligacoes') { novo.ligTs = [...(r.ligTs || []), agora].slice(-200); if (!r.primeiraEm) novo.primeiraEm = agora; if (v === m.ligacoes && !r.bateuEm) novo.bateuEm = agora; }
-      salvar(novo); ultimo = { k, sobe: !!ds.mais };
+      // Um clique = um desenho: marca a animação antes de salvar (salvar já redesenha a tela).
+      if (performance.now() - ultToque < 120) return; ultToque = performance.now();
+      ultimo = { k, sobe: !!ds.mais }; salvar(novo);
       if (ds.mais) {
         faisca(b); vibrar(10);
         const passo = passoDe(k, m[k]);
@@ -420,7 +446,6 @@ export function mount(root, ctx) {
         else if (m[k] && v < m[k] && v % passo === 0) { tocar('degrau'); confete(0.25); }
         else tocar('tick');
       }
-      ctx.refresh(); setTimeout(() => { ultimo = null; }, 700);
       return;
     }
     if (ds.act === 'som') { const on = alternarSom(); toast(on ? 'Som ligado.' : 'Som desligado.'); return ctx.refresh(); }
