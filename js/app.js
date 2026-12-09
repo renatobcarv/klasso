@@ -7,7 +7,7 @@ import { ICON, toast, countUp } from './ui.js';
 import { appMotion } from './app-motion.js';
 import { settings } from './metrics.js';
 import { initAuth, auth, roleLabel, signOut } from './auth.js';
-import { LOGO_MARK, PRODUCT, applyTheme, productName, aplicarCores } from './brand.js';
+import { LOGO_MARK, PRODUCT, applyTheme, productName, aplicarCores, CORES_PADRAO } from './brand.js';
 import { canView, isFull, podeEscrever, soVer, AREA } from './access.js';
 import * as painel from './views/painel.js';
 import * as hoje from './views/hoje.js';
@@ -225,7 +225,7 @@ function shell() {
   window.addEventListener('scroll', onScroll, { passive: true });
   // Mudanças vindas de outra pessoa (nuvem) ou de outra tela redesenham, mas nunca no meio de uma digitação.
   store.on(() => {
-    try { aplicarCores(store.settings().cores); } catch (e) { /* sem cores */ }
+    try { aplicarCores({ ...CORES_PADRAO, ...(store.settings().cores || {}) }); } catch (e) { /* sem cores */ }
     try { xpWatch(); } catch (e) { console.warn(e); }
     if (current?.mod.autoRefresh === false) { renderStatus(); return; }
     const busy = $('#dlg').open || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
@@ -243,7 +243,7 @@ async function boot() {
   // Esqueleto enquanto os dados da unidade chegam do banco.
   $('#main').innerHTML = '<p class="loading">Carregando dados da unidade…</p>' + skeleton();
   await initStore(session);
-  aplicarCores(store.settings().cores);
+  aplicarCores({ ...CORES_PADRAO, ...(store.settings().cores || {}) });
   // Menu por perfil (a trava real é no banco). Perfis parciais não semeiam dados iniciais.
   VIEWS = ALL_VIEWS.filter((v) => canView(session ? auth.member?.role : null, v.id));
   navHTML();
