@@ -164,19 +164,23 @@ function somaPeriodo(a, b) {
   return { matriculas: sum(rs, nMat), ligacoes: sum(rs, (r) => r.ligacoes), faturamento: sum(rs, fatDia) };
 }
 // Visão da escola (dono/coordenação): dinheiro, conversão do time e quem ainda não lançou.
+// Quem ainda não lançou hoje (sem contar o dono, que é a escola e não lança).
+function faltamLancar(d) {
+  const lancou = new Set(doDia(d).filter((r) => r.ligacoes || r.atendidas || r.atencao || nMat(r)).map((r) => (r.pessoa || '').trim().toLowerCase()));
+  const dono = escolaConta() ? euNome().trim().toLowerCase() : '';
+  return store.all('team').filter((m) => { const n = (m.nome || '').trim().toLowerCase(); return m.ativo !== false && n && n !== dono && !/dono|diretor|propriet/i.test(m.funcao || '') && !lancou.has(n); }).map((m) => m.nome);
+}
 function escola(d) {
   const ws = weekStart(d); const ms = d.slice(0, 8) + '01';
   const rsMes = store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= ms && r.data <= d);
   const contratoMes = sum(rsMes, (r) => sum(r.matriculas || [], (x) => x.contrato));
   const hoje = somaPeriodo(d, d), sem = somaPeriodo(ws, addDays(ws, 6)), mes = somaPeriodo(ms, d);
-  const t = totais(d);
-  const lancou = new Set(doDia(d).filter((r) => r.ligacoes || r.atendidas || r.atencao || nMat(r)).map((r) => (r.pessoa || '').trim().toLowerCase()));
-  const faltam = store.all('team').filter((m) => m.ativo !== false && !lancou.has((m.nome || '').trim().toLowerCase())).map((m) => m.nome);
-  const k = (rot, v, sub) => `<article class="kpi"><h3>${rot}</h3><p class="kpi-v">${v}</p><p class="kpi-d">${sub}</p></article>`;
-  return `<section class="card pl-escola"><header class="card-head"><div><p class="hj-k">Visão da escola</p><h2>${brl(hoje.faturamento)} hoje · ${num(mes.matriculas)} matrícula${mes.matriculas === 1 ? '' : 's'} no mês</h2></div></header>
-    <section class="kpis">${k('Faturamento hoje', brl(hoje.faturamento), `${num(hoje.matriculas)} matrícula(s)`)}${k('Faturamento na semana', brl(sem.faturamento), `${num(sem.matriculas)} matrícula(s)`)}${k('Faturamento no mês', brl(mes.faturamento), `${num(mes.matriculas)} matrícula(s)`)}${k('Contratado no mês', brl(contratoMes), 'entrada + parcelas')}</section>
-    <p class="pl-taxa">${taxas({ ligacoes: t.ligacoes, atendidas: t.atendidas, atencao: t.atencao, matriculas: Array(t.mat) })}</p>
-    ${d === today() && faltam.length ? `<p class="pl-falta">⚠️ Ainda não lançaram hoje: <b>${faltam.map(esc).join(', ')}</b></p>` : ''}
+  const t = totais(d); const faltam = faltamLancar(d);
+  const k = (rot, v, sub) => `<div class="bx"><span class="bx-l">${rot}</span><b class="bx-v">${v}</b><span class="bx-s">${sub}</span></div>`;
+  return `<section class="card pl-escola"><p class="hj-k">Visão da escola</p>
+    <div class="bx-grid">${k('Hoje', brl(hoje.faturamento), `${num(hoje.matriculas)} matrícula(s) · ${num(t.ligacoes)} ligações`)}${k('Semana', brl(sem.faturamento), `${num(sem.matriculas)} matrícula(s)`)}${k('Mês', brl(mes.faturamento), `${num(mes.matriculas)} matrícula(s)`)}${k('Contratado no mês', brl(contratoMes), 'entrada + parcelas')}</div>
+    ${t.ligacoes ? `<p class="pl-taxa">${taxas({ ligacoes: t.ligacoes, atendidas: t.atendidas, atencao: t.atencao, matriculas: Array(t.mat) })}</p>` : ''}
+    ${d === today() && faltam.length ? `<div class="pl-falta2"><span>Ainda não lançaram</span>${faltam.map((n) => `<i>${esc(n)}</i>`).join('')}</div>` : ''}
   </section>`;
 }
 
@@ -228,7 +232,7 @@ function missoes(d, m, r) {
   const ed = d === today(); const mats = r.matriculas || []; const on = ontem(euId(), d);
   const dif = (a, b, rot) => { const x = a - b; return x > 0 ? `<span class="up">▲ +${num(x)} ${rot}</span>` : x === 0 ? `<span>= ${rot}</span>` : `<span>faltam ${num(-x)} ${rot} para superar</span>`; };
   return `<section class="card hud-miss">
-    <header class="hud-h"><div><p class="hj-k">Missões do dia</p><h3>Bata as 4 metas e feche o dia</h3></div><p class="pl-taxa">${taxas(r)}</p></header>
+    <header class="hud-h"><div><p class="hj-k">Missões do dia</p><h3>Bata as 4 metas e feche o dia</h3></div>${r.ligacoes ? `<p class="pl-taxa">${taxas(r)}</p>` : ''}</header>
     <div class="hud-conts">
       ${ETAPAS.map(([k, rot, sub]) => contador(k, rot, sub, r[k] || 0, m[k], ed, !!r.checkin)).join('')}
       <div class="pl-cont mat${m.matriculas && mats.length >= m.matriculas ? ' bateu' : ''}">
@@ -253,7 +257,7 @@ export function missoesDoCargo(role, r, m, d) {
     sales: [M('Abrir o dia antes das 9h', cedo), M(`Fazer ${num(m.ligacoes)} ligações`, (r.ligacoes || 0) >= m.ligacoes), M(`Fechar ${num(m.matriculas || 1)} matrícula${(m.matriculas || 1) > 1 ? 's' : ''}`, mats >= (m.matriculas || 1))],
     support: [M('Abrir o dia antes das 9h', cedo), M(`Atender ${num(m.atendidas)} contatos`, (r.atendidas || 0) >= m.atendidas), M(`Passar ${num(m.atencao)} interessados para vendas`, (r.atencao || 0) >= m.atencao)],
     social: [M('Abrir o dia', r.checkin), M(`Publicar ${num(metas().posts)} posts`, (postsDia(d)?.feitos || 0) >= metas().posts), M(`Fazer ${num(m.ligacoes)} ligações`, (r.ligacoes || 0) >= m.ligacoes)],
-    manager: [M('Abrir o dia antes das 9h', cedo), M('Todo o time lançou o dia', d === today() && !escola(d).faltam?.length), M('Mandar o resumo do dia', r.resumoEm)],
+    manager: [M('Abrir o dia antes das 9h', cedo), M('Todo o time lançou o dia', d === today() && !faltamLancar(d).length), M('Mandar o resumo do dia', r.resumoEm)],
   };
   return lista[role] || lista[{ admin: 'manager', editor: 'manager' }[role]] || lista.sales;
 }
@@ -270,7 +274,7 @@ function metasLado(d) {
       <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small> / ${num(meta.ligacoes)}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
       ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small> / ${meta.faturamento ? brl(meta.faturamento) : '—'}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
   return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}${blocoTipos(d)}
-    ${gestor() ? `<div class="hud-meta-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="metas">Editar metas</button><button class="btn sm" data-act="resumo">Resumo do dia</button></div>` : ''}</section>`;
+    ${gestor() && !escolaConta() ? `<div class="hud-meta-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="metas">Editar metas</button><button class="btn sm" data-act="resumo">Resumo do dia</button></div>` : ''}</section>`;
 }
 function selosLado(d, r, m) {
   const tem = selosDe(r, doDia(d), m.ligacoes);
