@@ -111,6 +111,8 @@ export function metasTime() {
   const dia0 = { matriculas: soma('matriculas'), ligacoes: soma('ligacoes'), faturamento: m.faturamento };
   const dia = { ...dia0, ...(s.metasTime?.dia || {}) };
   const semana = { matriculas: dia.matriculas * 5, ligacoes: dia.ligacoes * 5, faturamento: dia.faturamento * 5, ...(s.metasTime?.semana || {}) };
+  // Meta do dia nunca maior que a da semana: se vier assim (erro de digitação), vale semana ÷ 5.
+  ['matriculas', 'ligacoes', 'faturamento'].forEach((k) => { if (semana[k] && (!dia[k] || dia[k] > semana[k])) dia[k] = Math.ceil(semana[k] / 5); });
   return { dia, semana, pessoas: n };
 }
 // Tipos de curso: cada um tem a sua meta (rápido vende muito e barato; técnico vende pouco e vale o ano).
@@ -130,9 +132,9 @@ function blocoTipos(d) {
   const linhas = tipos().filter((t) => PERIODOS.some(([p]) => mt[p][t.id] || real[p][t.id]));
   const acao = gestor() ? '<button class="btn sm" data-act="metastipo">Editar tipos e metas</button>' : '';
   if (!linhas.length) return `<div class="pl-tipos"><p class="hj-k">Metas por tipo</p>${gestor() ? '<p class="hint">Separe metas de cursos rápidos e técnicos (dia, semana, mês e ano).</p>' : ''}${acao}</div>`;
-  const cel = (p, id) => { const v = real[p][id] || 0, m = mt[p][id]; return `<td><b>${num(v)}</b>${m ? `<small>/${num(m)}</small>${barra(v, m)}` : ''}</td>`; };
-  return `<div class="pl-tipos"><p class="hj-k">Metas por tipo</p><table class="pl-ttab"><thead><tr><th></th>${PERIODOS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead>
-    <tbody>${linhas.map((t) => `<tr><th>${esc(t.nome)}</th>${PERIODOS.map(([p]) => cel(p, t.id)).join('')}</tr>`).join('')}</tbody></table>${acao}</div>`;
+  const ps = PERIODOS.filter(([p]) => p !== 'ano' || linhas.some((t) => mt.ano[t.id]));
+  const cel = (p, n, id) => { const v = real[p][id] || 0, m = mt[p][id]; return `<div class="tp-c"><small>${n}</small><b>${num(v)}${m ? `<i>/${num(m)}</i>` : ''}</b>${m ? barra(v, m) : ''}</div>`; };
+  return `<div class="pl-tipos"><p class="hj-k">Matrículas por tipo</p>${linhas.map((t) => `<div class="tp-r"><p>${esc(t.nome)}</p><div class="tp-g" style="--n:${ps.length}">${ps.map(([p, n]) => cel(p, n, t.id)).join('')}</div></div>`).join('')}${acao}</div>`;
 }
 function metasTipoDialog(ctx) {
   const ts = tipos(); const mt = metasTipo();
@@ -269,11 +271,14 @@ function missoesCargo(d, m, r) {
 // Lateral: metas do time (dia e semana) em formato compacto + coleção de selos.
 function metasLado(d) {
   const mt = metasTime(); const ws = weekStart(d); const sem = somaPeriodo(ws, addDays(ws, 6)); const hoje = somaPeriodo(d, d);
-  const bloco = (tit, sub, real, meta) => { const p = meta.matriculas ? real.matriculas / meta.matriculas : 0; const f = Math.max(0, (meta.matriculas || 0) - real.matriculas);
-    return `<div class="hud-meta"><div class="hud-meta-h">${anelMini(p, num(real.matriculas))}<div><p class="hj-k">${tit}</p><b>${meta.matriculas ? (f ? `Faltam ${num(f)} matrícula${f > 1 ? 's' : ''}` : 'Meta batida! 🏆') : 'Defina a meta'}</b><small>${sub} · meta ${num(meta.matriculas)}</small></div></div>
-      <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small> / ${num(meta.ligacoes)}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
-      ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small> / ${meta.faturamento ? brl(meta.faturamento) : '—'}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
-  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}${blocoTipos(d)}
+  const bloco = (tit, sub, real, meta) => {
+    const m = meta.matriculas || 0; const v = real.matriculas; const f = Math.max(0, m - v);
+    const st = !m ? '<span class="mt-st">sem meta</span>' : f ? `<span class="mt-st">faltam <b>${num(f)}</b></span>` : '<span class="mt-st ok">meta batida ✓</span>';
+    return `<div class="mt-b"><div class="mt-top"><span class="mt-l">${tit} <small>${sub}</small></span>${st}</div>
+      <div class="mt-big"><b>${num(v)}</b><span>${m ? `de ${num(m)} ` : ''}matrícula${(m || v) === 1 ? '' : 's'}</span></div>${barra(v, m)}
+      <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small>${meta.ligacoes ? ' / ' + num(meta.ligacoes) : ''}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
+      ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small>${meta.faturamento ? ' / ' + brl(meta.faturamento) : ''}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
+  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', '', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}${blocoTipos(d)}
     ${gestor() && !escolaConta() ? `<div class="hud-meta-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="metas">Editar metas</button><button class="btn sm" data-act="resumo">Resumo do dia</button></div>` : ''}</section>`;
 }
 function selosLado(d, r, m) {
@@ -284,7 +289,7 @@ function selosLado(d, r, m) {
 // Ranking em formato de leaderboard: posição, pessoa, barra de progresso do dia, números e comparação.
 function leaderboard(d, rs) {
   const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
-  return `<section class="card hud-lb"><header class="hud-h"><div><p class="hj-k">Placar do dia</p><h3>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h3></div></header>
+  return `<section class="card hud-lb"><header class="hud-h"><div><p class="hj-k">Placar do dia</p><h3>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h3></div>${rs.length ? '<button class="btn sm" data-act="copiarplacar">Copiar placar</button>' : ''}</header>
     ${rs.length ? `<div class="lb-head"><span>#</span><span>Pessoa</span><span>Progresso do dia</span><span>Lig.</span><span>Atenção</span><span>Matr.</span></div><ol class="lb">${rs.map((r, i) => {
       const mp = metasDe(r.pessoaId); const p = progressoDia(r, mp); const seq = sequencia(r.pessoaId, mp.ligacoes, d); const sel = selosDe(r, rs, mp.ligacoes); const on = ontem(r.pessoaId, d); const x = on ? (r.ligacoes || 0) - on.ligacoes : null;
       return `<li class="${r.pessoaId === euId() ? 'eu' : ''}${i < 3 ? ' top t' + (i + 1) : ''}"><span class="lb-pos">${i < 3 ? MEDALHA(i) : i + 1}</span>
@@ -388,6 +393,30 @@ export function resumoTexto(d) {
   ].join('\n');
 }
 
+// Mensagem pronta do placar para o grupo do time no WhatsApp.
+export function placarTexto(d) {
+  const rs = rankingDe(d).filter((r) => r.ligacoes || r.atendidas || r.atencao || nMat(r));
+  const mt = metasTime(); const t = totais(d);
+  const ws = weekStart(d); const sem = somaPeriodo(ws, addDays(ws, 6));
+  const med = ['🥇', '🥈', '🥉'];
+  const linhas = rs.map((r, i) => `${med[i] || (i + 1) + 'º'} ${(r.pessoa || '—').split(' ')[0]}: ${num(nMat(r))} matrícula${nMat(r) === 1 ? '' : 's'} · ${num(r.ligacoes || 0)} ligações · ${num(r.atencao || 0)} interessados`);
+  const fd = mt.dia.matriculas ? Math.max(0, mt.dia.matriculas - t.mat) : 0; const fs = mt.semana.matriculas ? Math.max(0, mt.semana.matriculas - sem.matriculas) : 0;
+  return [`🏆 *PLACAR DO DIA · ${fmtDate(d)}*`, '', ...(linhas.length ? linhas : ['Ninguém lançou ainda. Quem abre o placar?']), '',
+    `📞 Time: ${num(t.ligacoes)} ligações · ${num(t.mat)} matrícula${t.mat === 1 ? '' : 's'}`,
+    mt.dia.matriculas ? (fd ? `🎯 Hoje: faltam ${num(fd)} para a meta de ${num(mt.dia.matriculas)}` : `🎯 Meta do dia batida! (${num(mt.dia.matriculas)})`) : '',
+    mt.semana.matriculas ? (fs ? `📅 Semana: ${num(sem.matriculas)}/${num(mt.semana.matriculas)}, faltam ${num(fs)}` : `📅 Meta da semana batida! 🎉`) : '',
+    '', rs[0] && nMat(rs[0]) ? `Bora, time! Quem passa ${(rs[0].pessoa || '').split(' ')[0]} hoje? 🚀` : 'Bora, time! A primeira matrícula do dia é de quem? 🚀'].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i > 0)).join('\n').trim();
+}
+function placarDialog() {
+  const txt = placarTexto(dia);
+  openDialog({
+    title: 'Mensagem do placar',
+    html: `<pre class="pl-resumo">${esc(txt)}</pre><p class="hint">Cole no grupo do time. Sem dinheiro na mensagem: faturamento fica só aqui dentro.</p><button type="button" class="btn sm" id="pl-copiar">Copiar texto</button>`,
+    saveLabel: 'Abrir no WhatsApp',
+    onOpen: (f) => f.querySelector('#pl-copiar')?.addEventListener('click', () => copyText(txt)),
+    onSave: () => { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener'); },
+  });
+}
 function resumoDialog() {
   if (!escolaConta() && dia === today()) { const r = meu(today()); if (!r.resumoEm) salvar({ ...r, resumoEm: new Date().toISOString() }); }
   const txt = resumoTexto(dia);
@@ -471,6 +500,9 @@ function metasDialog(ctx) {
     onSave: (d) => {
       const n = (v) => Math.max(0, Number(v) || 0);
       const pick = (pre) => ({ matriculas: n(d[pre + 'matriculas']), ligacoes: n(d[pre + 'ligacoes']), faturamento: n(d[pre + 'faturamento']) });
+      const dd = pick('d_'), ss = pick('s_');
+      const errado = ['matriculas', 'ligacoes', 'faturamento'].find((k) => ss[k] && dd[k] > ss[k]);
+      if (errado) { toast(`A meta do dia (${errado === 'faturamento' ? 'faturamento' : errado}) está maior que a da semana. Confira os números.`, 'bad'); return false; }
       const metasDia = { ligacoes: n(d.ligacoes), atendidas: n(d.atendidas), atencao: n(d.atencao), matriculas: n(d.matriculas), posts: n(d.posts), faturamento: n(d.d_faturamento) };
       store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
       toast('Metas salvas.'); ctx.refresh();
@@ -508,6 +540,7 @@ export function mount(root, ctx) {
     if (ds.editar != null) return matriculaDialog(ctx, Number(ds.editar));
     if (ds.act === 'matricula') return matriculaDialog(ctx);
     if (ds.act === 'resumo') return resumoDialog();
+    if (ds.act === 'copiarplacar') return placarDialog();
     if (ds.act === 'metas') return metasDialog(ctx);
     if (ds.act === 'metaspessoa') return metasPessoaDialog(ctx);
     if (ds.act === 'metastipo') return metasTipoDialog(ctx);
