@@ -22,6 +22,8 @@ let ultimo = null; // último contador tocado, para animar só ele
 
 const papel = () => auth.member?.role || null;
 const gestor = () => isFull(papel());
+// A escola é a conta dona. Todo convidado (vendas, coordenador, admin...) lança ligações e matrículas.
+const escolaConta = () => !papel() || papel() === 'owner';
 const veConteudo = () => gestor() || papel() === 'social';
 export function metas() { return { ...METAS_PADRAO, ...(store.settings().metasDia || {}) }; }
 function euId() { return store.eu?.id || 'local'; }
@@ -109,7 +111,7 @@ function taxas(r) {
 
 function placar(d, m) {
   const rs = doDia(d).filter((r) => (r.ligacoes || r.atendidas || r.atencao || nMat(r)));
-  if (!gestor() && !rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
+  if (!escolaConta() && !rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
   rs.sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0));
   const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
   const pod = rs.slice(0, 3); const resto = rs.slice(3);
@@ -209,9 +211,8 @@ export function render() {
   const t = today();
   if (!dia) dia = t;
   const m = metas();
-  return gestor()
-    ? hero(dia) + escola(dia) + placar(dia, m) + interno(dia, m)
-    : hero(dia) + minhaArea(dia, m) + placar(dia, m) + interno(dia, m);
+  if (escolaConta()) return hero(dia) + escola(dia) + placar(dia, m) + interno(dia, m);
+  return hero(dia) + minhaArea(dia, m) + placar(dia, m) + (gestor() ? escola(dia) : '') + interno(dia, m);
 }
 
 // ——— ações ———
@@ -346,7 +347,7 @@ function metasDialog(ctx) {
 
 export function mount(root, ctx) {
   // Progresso inicial: abrir o placar no dia já acende o degrau "dia aberto".
-  if (!gestor() && dia === today()) { const r = meu(today()); if (!r.checkin) setTimeout(() => salvar({ ...r, checkin: new Date().toISOString() }), 0); }
+  if (!escolaConta() && dia === today()) { const r = meu(today()); if (!r.checkin) setTimeout(() => salvar({ ...r, checkin: new Date().toISOString() }), 0); }
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const ds = b.dataset;
