@@ -5,7 +5,7 @@ import { esc, $, $$, today, addDays, brl, uid, weekStart, monthStart } from '../
 import { settings, STAGES } from '../metrics.js';
 import { openDialog, toast, downloadFile, readFileText, ICON, confirmButton, copyText } from '../ui.js';
 import { auth, roleLabel, signOut, switchOrg } from '../auth.js';
-import { TERMS_VERSION } from '../brand.js';
+import { TERMS_VERSION, CORES_PADRAO, aplicarCores } from '../brand.js';
 import { productDialog, pipeDialog, pipelines, leadPipeId } from '../leads.js';
 import { loadTestData } from '../demoData.js';
 import { courseName } from '../metrics.js';
@@ -34,7 +34,16 @@ export function render(ctx = {}) {
   : `<section class="card"><header class="card-head"><div><h2>Modo de demonstração</h2></div></header><p class="note">Você está usando o Klasso sem login: os dados ficam só neste navegador. <a href="/?cadastro=1">Crie sua conta</a> para salvar na nuvem e convidar o time.</p></section>`}
   ${isSb ? `<section class="card"><header class="card-head"><div><h2>Encerrar conta</h2><p class="muted">Remove seu acesso. Se você for a única pessoa da escola, a escola e todos os dados dela também são apagados</p></div><button class="btn danger" data-cfg="delete-me">Excluir minha conta</button></header></section>` : ''}`;
 
+  const cores = { ...CORES_PADRAO, ...(s.cores || {}) };
   P.escola = `
+  <section class="card">
+    <header class="card-head"><div><h2>Cores do app</h2><p class="muted">Cor de ação (botões, metas batidas) e cor de destaque (menu ativo, placares). Vale para todo o time</p></div></header>
+    <div class="cor-grid">
+      <label class="cor-f"><input type="color" data-cor="acao" value="${esc(cores.acao)}"${isAdmin ? '' : ' disabled'}><span><b>Ação</b><small>${esc(cores.acao)}</small></span></label>
+      <label class="cor-f"><input type="color" data-cor="destaque" value="${esc(cores.destaque)}"${isAdmin ? '' : ' disabled'}><span><b>Destaque</b><small>${esc(cores.destaque)}</small></span></label>
+      ${isAdmin ? '<button type="button" class="btn sm ghost" data-cfg="cores-padrao">Voltar ao padrão Klasso</button>' : ''}
+    </div>
+  </section>
   <section class="card">
     <header class="card-head"><div><h2>Dados da escola</h2><p class="muted">Aparece no menu e nos relatórios</p></div>${isAdmin ? '<button class="btn sm" data-cfg="unit">Editar</button>' : ''}</header>
     <dl class="stats">
@@ -218,6 +227,9 @@ function courseDialog(c, ctx) {
 }
 
 export function mount(root, ctx) {
+  root.addEventListener('input', (e) => { const k = e.target.dataset?.cor; if (!k) return; aplicarCores({ ...CORES_PADRAO, ...(store.settings().cores || {}), [k]: e.target.value }); e.target.nextElementSibling.querySelector('small').textContent = e.target.value; });
+  root.addEventListener('change', (e) => { const k = e.target.dataset?.cor; if (!k) return; const st = store.settings(); store.put('settings', { ...st, id: 'main', cores: { ...CORES_PADRAO, ...(st.cores || {}), [k]: e.target.value } }); toast('Cor salva para todo o time.'); });
+  root.addEventListener('click', (e) => { if (!e.target.closest('[data-cfg="cores-padrao"]')) return; const st = store.settings(); store.put('settings', { ...st, id: 'main', cores: null }); aplicarCores({}); toast('Cores do Klasso restauradas.'); ctx.refresh(); });
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-ia-quero]'); if (!b) return; const st = store.settings(); const l = new Set(st.iaInteresse || []); l.has(b.dataset.iaQuero) ? l.delete(b.dataset.iaQuero) : l.add(b.dataset.iaQuero); store.put('settings', { ...st, id: 'main', iaInteresse: [...l] }); toast(l.has(b.dataset.iaQuero) ? 'Anotado. Avisamos quando estiver disponível.' : 'Removido da sua lista.'); });
   root.addEventListener('click', (e) => { const t = e.target.closest('[data-aba]'); if (!t) return; aba = t.dataset.aba; root.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); root.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== aba; }); history.replaceState(null, '', '#config?aba=' + aba); });
   if (store.mode === 'supabase') { loadMembers(root); loadConvites(root); saas.mount(root, ctx); }
