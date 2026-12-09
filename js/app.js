@@ -7,7 +7,7 @@ import { ICON, toast, countUp } from './ui.js';
 import { appMotion } from './app-motion.js';
 import { settings } from './metrics.js';
 import { initAuth, auth, roleLabel, signOut } from './auth.js';
-import { LOGO_MARK, PRODUCT, applyTheme, productName } from './brand.js';
+import { LOGO_MARK, PRODUCT, applyTheme, productName, aplicarCores } from './brand.js';
 import { canView, isFull, podeEscrever, soVer, AREA } from './access.js';
 import * as painel from './views/painel.js';
 import * as hoje from './views/hoje.js';
@@ -31,7 +31,7 @@ import * as placar from './views/placar.js';
 const ALL_VIEWS = [
   // Menu organizado pelo trabalho (Vender, Divulgar, Gerir), não pelo módulo. "Hoje" é a tela inicial.
   { id: 'placar', label: 'Placar do dia', title: ['Placar', 'do', '*dia'], kicker: 'Metas diárias do time', mod: placar, group: '', noPeriod: true },
-  { id: 'hoje', label: 'Hoje', title: ['O que importa', '*hoje'], kicker: 'Sua fila do dia', mod: hoje, group: '', noPeriod: true, oculto: true },
+  { id: 'hoje', label: 'Hoje', title: ['Kit de', '*vendas'], kicker: 'Scripts e roteiros do dia', mod: hoje, group: '', noPeriod: true },
   { id: 'conversas', label: 'Conversas', title: ['*Conversas'], kicker: 'WhatsApp da escola', mod: conversas, group: 'Vender', noPeriod: true, oculto: true },
   { id: 'funil', label: 'Funil', title: ['Funil', '*comercial'], kicker: 'Do WhatsApp à matrícula', mod: funil, group: 'Vender', oculto: true },
   { id: 'matriculas', label: 'Matrículas', title: ['*Matrículas'], kicker: 'Quem comprou', mod: matriculas, group: 'Vender', oculto: true },
@@ -200,8 +200,8 @@ function navHTML() {
   $('#nav').innerHTML = abertos.filter((g) => g !== 'Sistema').map(grupo).join('')
     + (mais.length ? `<details class="nav-mais"><summary>Mais áreas</summary>${mais.map(grupo).join('')}</details>` : '')
     + (abertos.includes('Sistema') ? grupo('Sistema') : '');
-  const porPapel = { social: ['placar', 'pauta', 'calendario', 'chat'], sales: ['placar', 'time', 'chat', 'arsenal'], support: ['placar', 'time', 'chat', 'arsenal'] };
-  const atalhos = (porPapel[auth.member?.role] || ['placar', 'time', 'calendario', 'chat']).filter((id) => VIEWS.some((v) => v.id === id)).slice(0, 4);
+  const porPapel = { social: ['placar', 'pauta', 'calendario', 'chat'], sales: ['placar', 'hoje', 'time', 'chat'], support: ['placar', 'hoje', 'time', 'chat'] };
+  const atalhos = (porPapel[auth.member?.role] || ['placar', 'hoje', 'time', 'chat']).filter((id) => VIEWS.some((v) => v.id === id)).slice(0, 4);
   const nomeCurto = (id) => ({ placar: 'Placar', time: 'Time', metas: 'Metas', arsenal: 'Arsenal', hoje: 'Hoje', conversas: 'Conversas', funil: 'Funil', matriculas: 'Matrículas', painel: 'Números', pauta: 'Pauta', calendario: 'Agenda', chat: 'Chat' }[id] || id);
   $('#bottom-nav').innerHTML = atalhos.map((id) => `<a href="#${id}" data-view="${id}">${ICON[id] || ICON.painel}<span>${nomeCurto(id)}</span></a>`).join('') + `<button type="button" id="bn-menu">${ICON.menu}<span>Menu</span></button>`;
   $('#bn-menu').addEventListener('click', () => $('#app').classList.toggle('nav-open'));
@@ -225,6 +225,7 @@ function shell() {
   window.addEventListener('scroll', onScroll, { passive: true });
   // Mudanças vindas de outra pessoa (nuvem) ou de outra tela redesenham, mas nunca no meio de uma digitação.
   store.on(() => {
+    try { aplicarCores(store.settings().cores); } catch (e) { /* sem cores */ }
     try { xpWatch(); } catch (e) { console.warn(e); }
     if (current?.mod.autoRefresh === false) { renderStatus(); return; }
     const busy = $('#dlg').open || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
@@ -242,6 +243,7 @@ async function boot() {
   // Esqueleto enquanto os dados da unidade chegam do banco.
   $('#main').innerHTML = '<p class="loading">Carregando dados da unidade…</p>' + skeleton();
   await initStore(session);
+  aplicarCores(store.settings().cores);
   // Menu por perfil (a trava real é no banco). Perfis parciais não semeiam dados iniciais.
   VIEWS = ALL_VIEWS.filter((v) => canView(session ? auth.member?.role : null, v.id));
   navHTML();

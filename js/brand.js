@@ -49,3 +49,26 @@ export function applyPaleta(id = paletaAtual()) {
   try { localStorage.setItem(PK, document.documentElement.dataset.paleta); } catch (e) { /* opcional */ }
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = '#060706';
 }
+
+// ---------- Cores do app (Configurações › Escola › Cores). Padrão: lima #C6FF00 e roxo #8B00FF ----------
+export const CORES_PADRAO = { acao: '#C6FF00', destaque: '#8B00FF' };
+const rgbDe = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mistura = (h, alvo, t) => '#' + rgbDe(h).map((c, i) => Math.round(c + (alvo[i] - c) * t).toString(16).padStart(2, '0')).join('');
+export function aplicarCores(c = {}) {
+  const r = document.documentElement.style;
+  const acao = COR.test(c.acao || '') ? c.acao : null;
+  const dest = COR.test(c.destaque || '') ? c.destaque : null;
+  const A = ['--primary', '--accent-hex', '--c-lime', '--delta-positive', '--primary-strong', '--primary-stronger', '--brand-deep', '--lime-rgb'];
+  const D = ['--royal', '--royal-rgb', '--royal-text'];
+  if (acao) {
+    const [x, y, z] = rgbDe(acao); const claro = (x * 299 + y * 587 + z * 114) / 1000 > 150;
+    r.setProperty('--primary', acao); r.setProperty('--accent-hex', acao); r.setProperty('--c-lime', acao); r.setProperty('--delta-positive', acao);
+    r.setProperty('--primary-strong', mistura(acao, [0, 0, 0], 0.12)); r.setProperty('--primary-stronger', mistura(acao, [255, 255, 255], 0.4));
+    r.setProperty('--brand-deep', mistura(acao, [255, 255, 255], 0.4)); r.setProperty('--lime-rgb', `${x} ${y} ${z}`);
+    r.setProperty('--primary-foreground', claro ? '#050506' : '#ffffff');
+  } else { A.forEach((k) => r.removeProperty(k)); r.removeProperty('--primary-foreground'); }
+  if (dest) {
+    const [x, y, z] = rgbDe(dest);
+    r.setProperty('--royal', dest); r.setProperty('--royal-rgb', `${x} ${y} ${z}`); r.setProperty('--royal-text', mistura(dest, [255, 255, 255], 0.42));
+  } else D.forEach((k) => r.removeProperty(k));
+}

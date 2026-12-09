@@ -1,80 +1,99 @@
-// Hoje: a tela inicial. Responde "o que eu faço agora?" para cada papel, sem o resto do app na frente.
-// Vendas/atendimento: a fila do dia. Social: o conteúdo do dia. Coordenação: 3 números e quem travou.
+// Hoje: o kit do vendedor para o dia. Scripts de ligação, roteiros de WhatsApp e respostas a objeções,
+// com botão de copiar. A coordenação edita; o time usa. Ficam em settings.roteiros (todos leem, só gestão grava).
 
 import { store } from '../store.js';
-import { esc, num, pct, brl2, today, monthStart, daysBetween, fmtDate } from '../util.js';
-import { matriculasDash, salesStats, courseName } from '../metrics.js';
-import { ICON } from '../ui.js';
+import { esc, uid } from '../util.js';
+import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
-import { jogo, mount as mountPainel } from './painel.js';
+import { isFull } from '../access.js';
+import { metas } from './placar.js';
 
-const norm = (x) => (x || '').trim().toLowerCase();
-const papel = () => auth.member?.role || 'owner';
-const GESTAO = ['owner', 'admin', 'manager', 'editor', 'analyst', 'leitura'];
-const VENDAS = ['sales', 'support'];
+export const CATS = [
+  ['abertura', 'Abertura da ligação'],
+  ['qualificacao', 'Perguntas para qualificar'],
+  ['apresentacao', 'Apresentar o curso'],
+  ['objecoes', 'Objeções'],
+  ['fechamento', 'Fechamento'],
+  ['whatsapp', 'WhatsApp e follow-up'],
+];
 
-function eu() { return auth.member?.nome || ''; }
-function meus(ls) { const n = norm(eu()); return VENDAS.includes(papel()) && n ? ls.filter((l) => norm(l.responsavel) === n) : ls; }
+export const PADRAO = [
+  { cat: 'abertura', titulo: 'Primeira ligação para quem pediu informação', texto: 'Oi, [nome]! Aqui é [seu nome], da [escola]. Tudo bem? Você pediu informação sobre o curso de [curso], certo? Tenho dois minutinhos para te contar como funciona e tirar suas dúvidas. Pode falar agora?' },
+  { cat: 'abertura', titulo: 'Retorno de quem não atendeu', texto: 'Oi, [nome]! Sou [seu nome], da [escola]. Te liguei mais cedo sobre o curso de [curso]. As vagas da próxima turma estão sendo preenchidas e eu queria garantir que você não perca. Qual o melhor horário para conversarmos?' },
+  { cat: 'qualificacao', titulo: 'Entender o momento da pessoa', texto: '1. O que te fez procurar o curso de [curso] agora?\n2. Você já trabalha na área ou quer começar?\n3. Quando você gostaria de começar?\n4. Qual turno fica melhor para você: manhã, tarde ou noite?\n5. Quem mais participa dessa decisão com você?' },
+  { cat: 'apresentacao', titulo: 'Apresentação em 30 segundos', texto: 'O curso de [curso] tem [duração], com aulas [presenciais/práticas] no turno [turno]. Você sai preparado(a) para [resultado: trabalhar na área, fazer o estágio, conseguir o certificado]. A próxima turma começa em [data].' },
+  { cat: 'objecoes', titulo: '"Está caro"', texto: 'Entendo. Me diz uma coisa: se o valor coubesse no seu mês, o curso faria sentido para você? [Se sim] Então vamos ver juntos a forma de pagamento: temos a opção em [parcelas] de [valor], que fica menos de [valor por dia] por dia.' },
+  { cat: 'objecoes', titulo: '"Vou pensar"', texto: 'Claro, é uma decisão importante. Para eu te ajudar: o que ainda está pesando mais, o horário, o valor ou outra coisa? [Ouça] Posso reservar sua vaga hoje sem compromisso até [data], assim você pensa com calma sem perder a turma.' },
+  { cat: 'objecoes', titulo: '"Não tenho tempo"', texto: 'Muita gente que estuda com a gente trabalha também. O curso é [turno/dias], pensado para quem tem rotina corrida. Qual seria o horário que caberia melhor na sua semana?' },
+  { cat: 'fechamento', titulo: 'Fechar a matrícula', texto: 'Pelo que você me contou, o curso de [curso] encaixa no que você quer. Vamos garantir sua vaga? Para a matrícula eu preciso só de [documentos/dados]. Prefere pagar a primeira parcela no Pix ou no cartão?' },
+  { cat: 'whatsapp', titulo: 'Depois da ligação', texto: 'Oi, [nome]! Foi ótimo falar com você. Como combinamos, seguem as informações do curso de [curso]: [resumo]. Qualquer dúvida, é só me chamar aqui. Sua vaga fica reservada até [data].' },
+  { cat: 'whatsapp', titulo: 'Retomar contato (sumiu)', texto: 'Oi, [nome]! Tudo bem? Passando para saber se ficou alguma dúvida sobre o curso de [curso]. A turma de [data] está quase fechando. Quer que eu guarde sua vaga?' },
+];
 
-function linha(l, motivo, href) {
-  return `<li><a class="hj-item" href="${href}"><span class="hj-av">${esc((l.nome || '?').trim().charAt(0).toUpperCase())}</span>
-    <span class="hj-txt"><b>${esc(l.nome || 'Sem nome')}</b><small>${esc(motivo)}</small></span><span class="hj-go">${ICON.arrow}</span></a></li>`;
+let cat = 'abertura';
+let busca = '';
+const gestor = () => isFull(auth.member?.role || null);
+export function roteiros() {
+  const r = store.settings().roteiros;
+  return Array.isArray(r) ? r : PADRAO.map((x, i) => ({ id: 'p' + i, ...x }));
 }
+function salvarTodos(lista) { store.put('settings', { ...store.settings(), id: 'main', roteiros: lista }); }
 
-function filaVendas() {
-  const t = today();
-  const s = salesStats('2000-01-01', t, {});
-  const d = matriculasDash(monthStart(t), t, {});
-  const atrasados = meus(s.followVencidos).sort((a, b) => (a.proximaData || '').localeCompare(b.proximaData || ''));
-  const novos = meus(s.semContato);
-  const reservas = meus(d.reservas || []);
-  const grupos = [
-    ['Retornos atrasados', 'Prometeu ligar e não ligou: comece por aqui.', atrasados, (l) => `retorno era ${fmtDate(l.proximaData)}`, '#funil?vencidos=1'],
-    ['Sem primeiro contato', 'Lead novo esfria em horas. Responda hoje.', novos, (l) => `chegou há ${Math.max(1, daysBetween(l.entrada, t))} dia(s)${l.cursoId ? ' · ' + courseName(l.cursoId) : ''}`, '#funil?etapa=novo'],
-    ['Reservas sem pagamento', 'Mande o Pix do sinal antes que a vaga esfrie.', reservas, (l) => `${l.cursoId ? courseName(l.cursoId) : 'reserva'} · aguardando pagamento`, '#matriculas?st=Pendente&todos=1'],
-  ].filter((g) => g[2].length);
-  const total = grupos.reduce((a, g) => a + g[2].length, 0);
-  if (!total) return `<section class="card hj-vazio"><h2>Fila zerada</h2><p class="muted">Nenhum retorno atrasado, lead sem contato ou reserva parada. Hora de puxar novos contatos.</p><a class="btn primary" href="#funil">Abrir o funil ${ICON.arrow}</a></section>`;
-  return `<section class="card hj-fila"><header class="hj-head"><div><p class="hj-k">Sua fila agora</p><h2>${total} ${total === 1 ? 'pessoa espera' : 'pessoas esperam'} por você</h2></div>
-      <a class="btn primary" href="${grupos[0][4]}">Começar pela primeira ${ICON.arrow}</a></header>
-    ${grupos.map(([tit, sub, ls, mot, href]) => `<div class="hj-grupo"><div class="hj-gh"><b>${tit}</b><span class="hj-n">${ls.length}</span><small>${sub}</small></div>
-      <ul>${ls.slice(0, 4).map((l) => linha(l, mot(l), href)).join('')}</ul>${ls.length > 4 ? `<a class="link" href="${href}">Ver os ${ls.length} ${ICON.arrow}</a>` : ''}</div>`).join('')}
-  </section>`;
-}
-
-function filaConteudo() {
-  const t = today();
-  const cal = store.all('calendar').filter((i) => i.status !== 'Publicado' && i.status !== 'Cancelado');
-  const hojeIt = cal.filter((i) => i.data === t);
-  const atras = cal.filter((i) => i.data < t);
-  const prox = cal.filter((i) => i.data > t).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 3);
-  const it = (i, m) => `<li><a class="hj-item" href="#calendario"><span class="hj-av">${ICON.agenda}</span><span class="hj-txt"><b>${esc(i.titulo || i.tipo)}</b><small>${esc(m)}</small></span><span class="hj-go">${ICON.arrow}</span></a></li>`;
-  const blocos = [['Atrasado', atras, (i) => `era ${fmtDate(i.data)} · ${i.status || ''}`], ['Para hoje', hojeIt, (i) => `${i.formato || i.tipo || ''} · ${i.status || ''}`], ['Próximos', prox, (i) => `${fmtDate(i.data)} · ${i.formato || i.tipo || ''}`]].filter((b) => b[1].length);
-  return `<section class="card hj-fila"><header class="hj-head"><div><p class="hj-k">Seu conteúdo</p><h2>${hojeIt.length + atras.length ? `${hojeIt.length + atras.length} ${hojeIt.length + atras.length === 1 ? 'post pede' : 'posts pedem'} atenção` : 'Nada pendente para hoje'}</h2></div>
-      <a class="btn primary" href="#pauta">Criar pauta ${ICON.arrow}</a></header>
-    ${blocos.length ? blocos.map(([tit, ls, m]) => `<div class="hj-grupo"><div class="hj-gh"><b>${tit}</b><span class="hj-n">${ls.length}</span></div><ul>${ls.slice(0, 4).map((i) => it(i, m(i))).join('')}</ul></div>`).join('') : '<p class="muted">Calendário em dia. Use o Brainstorm para garantir a semana que vem.</p>'}
-  </section>`;
-}
-
-function numerosGestao() {
-  const t = today(); const d = matriculasDash(monthStart(t), t, {}); const k = d.kpi;
-  const s = salesStats('2000-01-01', t, {});
-  const travados = {};
-  [...s.followVencidos, ...s.semContato].forEach((l) => { const r = l.responsavel || 'Sem responsável'; travados[r] = (travados[r] || 0) + 1; });
-  const lista = Object.entries(travados).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  return `<section class="card hj-num"><header class="hj-head"><div><p class="hj-k">Seu mês em 3 números</p><h2>Como está a escola</h2></div><a class="link" href="#painel">Ver todos os números ${ICON.arrow}</a></header>
-    <div class="hj-kpis"><a href="#matriculas"><small>Matrículas pagas</small><b>${num(k.pagas)}</b></a><a href="#meta"><small>Custo por matrícula</small><b>${brl2(k.cpm)}</b></a><a href="#funil"><small>Conversão</small><b>${pct(k.conv, 1)}</b></a></div>
-    ${lista.length ? `<div class="hj-grupo"><div class="hj-gh"><b>Quem precisa de ajuda</b><small>Leads parados por responsável</small></div><ul>${lista.map(([n, c]) => `<li><a class="hj-item" href="#funil?vencidos=1"><span class="hj-av">${esc(n.charAt(0).toUpperCase())}</span><span class="hj-txt"><b>${esc(n)}</b><small>${c} lead(s) sem retorno ou sem contato</small></span><span class="hj-go">${ICON.arrow}</span></a></li>`).join('')}</ul></div>` : '<p class="muted">Time em dia: nenhum lead parado.</p>'}
-  </section>`;
+function topo() {
+  const m = metas();
+  return `<section class="card hj-meta"><div><p class="hj-k">Sua meta de hoje</p>
+      <h2>${m.ligacoes} ligações · ${m.atencao} com atenção · ${m.matriculas} matrícula${m.matriculas === 1 ? '' : 's'}</h2>
+      <p class="muted">Use os scripts abaixo e lance cada ligação no placar na hora.</p></div>
+    <a class="btn primary" href="#placar">Abrir o placar ${ICON.arrow}</a></section>`;
 }
 
 export function render() {
-  const r = papel(); const nome = (eu() || '').split(' ')[0];
-  const h = new Date().getHours(); const ola = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-  const principal = r === 'social' ? filaConteudo() : VENDAS.includes(r) ? filaVendas() : numerosGestao() + filaVendas();
-  return `<p class="hj-ola">${ola}${nome ? ', ' + esc(nome) : ''}. Aqui está só o que importa hoje.</p>
-    ${jogo()}
-    ${principal}`;
+  const lista = roteiros();
+  const q = busca.trim().toLowerCase();
+  const vis = lista.filter((r) => (q ? (r.titulo + ' ' + r.texto).toLowerCase().includes(q) : r.cat === cat));
+  return topo() + `<section class="card hj-kit">
+    <header class="card-head"><div><p class="hj-k">Kit de vendas</p><h2>Scripts e roteiros</h2></div>
+      ${gestor() ? `<button class="btn sm" data-act="novo">${ICON.plus} Novo roteiro</button>` : ''}</header>
+    <input class="hj-busca" type="search" placeholder="Buscar: caro, pensar, fechamento…" value="${esc(busca)}" data-busca aria-label="Buscar roteiro">
+    ${q ? '' : `<nav class="hj-cats" role="tablist">${CATS.map(([id, nome]) => `<button type="button" role="tab" data-cat="${id}" aria-selected="${id === cat}">${nome}<span>${lista.filter((r) => r.cat === id).length}</span></button>`).join('')}</nav>`}
+    <div class="hj-scripts">${vis.length ? vis.map((r) => `<article class="hj-sc">
+      <header><b>${esc(r.titulo)}</b>${gestor() ? `<button class="btn sm ghost" data-edit="${esc(r.id)}">Editar</button>` : ''}</header>
+      <p>${esc(r.texto).replace(/\[([^\]]+)\]/g, '<mark>[$1]</mark>').replace(/\n/g, '<br>')}</p>
+      <button class="btn sm" data-copiar="${esc(r.id)}">${ICON.copy} Copiar</button></article>`).join('') : '<p class="muted">Nada aqui ainda.</p>'}</div>
+    <p class="hint">O que está entre [colchetes] você troca na hora pelo nome, curso e data.</p>
+  </section>`;
 }
 
-export function mount(root, ctx) { mountPainel(root, ctx); }
+function editar(r, ctx) {
+  openDialog({
+    title: r ? 'Editar roteiro' : 'Novo roteiro', wide: true,
+    fields: [
+      { name: 'titulo', label: 'Título', value: r?.titulo, required: true, full: true },
+      { name: 'cat', label: 'Categoria', type: 'select', options: CATS, value: r?.cat || cat, full: true },
+      { name: 'texto', label: 'Texto', type: 'textarea', rows: 8, value: r?.texto, required: true, full: true, hint: 'Use [colchetes] para o que muda: [nome], [curso], [data].' },
+    ],
+    onSave: (d) => {
+      const lista = roteiros().slice();
+      if (r) lista[lista.findIndex((x) => x.id === r.id)] = { ...r, ...d }; else lista.push({ id: uid('rt_'), ...d });
+      salvarTodos(lista); cat = d.cat; toast('Roteiro salvo.'); ctx.refresh();
+    },
+    onDelete: r ? () => { salvarTodos(roteiros().filter((x) => x.id !== r.id)); ctx.refresh(); } : null,
+  });
+}
+
+export function mount(root, ctx) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cat) { cat = b.dataset.cat; return ctx.refresh(); }
+    if (b.dataset.copiar) { const r = roteiros().find((x) => x.id === b.dataset.copiar); if (r) copyText(r.texto); return; }
+    if (b.dataset.edit) return editar(roteiros().find((x) => x.id === b.dataset.edit), ctx);
+    if (b.dataset.act === 'novo') return editar(null, ctx);
+  });
+  const inp = root.querySelector('[data-busca]');
+  inp?.addEventListener('input', () => {
+    busca = inp.value;
+    const pos = inp.selectionStart;
+    ctx.refresh();
+    const n = document.querySelector('[data-busca]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+  });
+}
