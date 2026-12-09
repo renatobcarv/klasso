@@ -20,20 +20,20 @@ export const ADMIN = ['owner', 'admin'];
 const VIEWS = { client: ['relatorios', 'metas', 'calendario', 'chat', 'config'] };
 export const canView = (role, view) => !role || !VIEWS[role] || VIEWS[role].includes(view);
 const ESCREVE = {
-  social: ['pautas', 'calendar', 'stories', 'weekly', 'ideas', 'boards', 'chat', 'jogo'],
-  sales: ['team', 'leads', 'imports', 'wamsg', 'chat', 'jogo'],
-  support: ['leads', 'wamsg', 'chat', 'jogo'],
-  analyst: ['reports', 'chat', 'jogo'],
+  social: ['placar', 'pautas', 'calendar', 'stories', 'weekly', 'ideas', 'boards', 'chat', 'jogo'],
+  sales: ['placar', 'team', 'leads', 'imports', 'wamsg', 'chat', 'jogo'],
+  support: ['placar', 'leads', 'wamsg', 'chat', 'jogo'],
+  analyst: ['placar', 'reports', 'chat', 'jogo'],
   leitura: ['jogo'],
   client: ['chat'],
 };
 export const podeEscrever = (role, coll) => !role || !ESCREVE[role] || ESCREVE[role].includes(coll);
 export const AREA = {
-  social: { nome: 'Conteúdo', telas: ['hoje', 'pauta', 'calendario', 'chat', 'arsenal', 'config'] },
-  sales: { nome: 'Vendas', telas: ['hoje', 'conversas', 'funil', 'matriculas', 'time', 'chat', 'arsenal', 'config'] },
-  support: { nome: 'Atendimento', telas: ['hoje', 'conversas', 'funil', 'matriculas', 'chat', 'arsenal', 'config'] },
-  analyst: { nome: 'Análise', telas: ['hoje', 'relatorios', 'chat', 'arsenal', 'config'] },
-  leitura: { nome: 'Leitura', telas: ['hoje', 'arsenal', 'config'] },
+  social: { nome: 'Conteúdo', telas: ['placar', 'hoje', 'pauta', 'calendario', 'chat', 'arsenal', 'config'] },
+  sales: { nome: 'Vendas', telas: ['placar', 'hoje', 'conversas', 'funil', 'matriculas', 'time', 'chat', 'arsenal', 'config'] },
+  support: { nome: 'Atendimento', telas: ['placar', 'hoje', 'conversas', 'funil', 'matriculas', 'chat', 'arsenal', 'config'] },
+  analyst: { nome: 'Análise', telas: ['placar', 'hoje', 'relatorios', 'chat', 'arsenal', 'config'] },
+  leitura: { nome: 'Leitura', telas: ['placar', 'hoje', 'arsenal', 'config'] },
 };
 /** Tela fora da área do perfil: abre em modo só visualização. */
 export const soVer = (role, view) => !!(role && AREA[role] && !AREA[role].telas.includes(view));

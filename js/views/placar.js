@@ -1,0 +1,271 @@
+// Placar do dia: cada pessoa lança os próprios números (ligações, atendidas, deram atenção, matrículas).
+// Sem nome nem telefone de ninguém, só métricas frias. Todo o time vê o ranking do dia.
+// Faturamento e posts são internos: só a coordenação vê o faturamento.
+
+import { store } from '../store.js';
+import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div } from '../util.js';
+import { ICON, openDialog, toast, copyText } from '../ui.js';
+import { auth } from '../auth.js';
+import { isFull } from '../access.js';
+
+const COLL = 'placar';
+export const METAS_PADRAO = { ligacoes: 30, atendidas: 15, atencao: 5, matriculas: 1, posts: 2, faturamento: 0 };
+const ETAPAS = [
+  ['ligacoes', 'Ligações', 'feitas'],
+  ['atendidas', 'Atenderam', 'atenderam a ligação'],
+  ['atencao', 'Deram atenção', 'ouviram e se interessaram'],
+];
+
+let dia = null; // dia em exibição (a coordenação pode voltar no tempo)
+
+const papel = () => auth.member?.role || null;
+const gestor = () => isFull(papel());
+const veConteudo = () => gestor() || papel() === 'social';
+export function metas() { return { ...METAS_PADRAO, ...(store.settings().metasDia || {}) }; }
+function euId() { return store.eu?.id || 'local'; }
+function euNome() { return store.eu?.nome || auth.member?.nome || 'Você'; }
+const idDe = (d, pid) => d + '_' + pid;
+const doDia = (d) => store.all(COLL).filter((r) => r.data === d && r.tipo !== 'posts');
+const postsDia = (d) => store.get(COLL, idDe(d, 'posts'));
+
+function meu(d) {
+  return store.get(COLL, idDe(d, euId())) || { id: idDe(d, euId()), data: d, pessoaId: euId(), pessoa: euNome(), ligacoes: 0, atendidas: 0, atencao: 0, matriculas: [] };
+}
+const nMat = (r) => (r.matriculas || []).length;
+const fatDia = (r) => sum(r.matriculas || [], (m) => m.valorDia);
+
+function salvar(r) { store.put(COLL, { ...r, pessoa: r.pessoaId === euId() ? euNome() : r.pessoa }); }
+
+// ——— desenho ———
+function barra(v, meta) {
+  const p = meta ? Math.min(1, v / meta) : 0;
+  return `<div class="pl-bar${meta && v >= meta ? ' ok' : ''}"><span style="width:${(p * 100).toFixed(0)}%"></span></div>`;
+}
+
+function contador(k, rot, sub, v, meta, editavel) {
+  return `<div class="pl-cont${meta && v >= meta ? ' bateu' : ''}">
+    <div class="pl-ch"><b>${rot}</b><small>${sub}</small></div>
+    <div class="pl-num">${editavel ? `<button class="pl-b" data-menos="${k}" aria-label="Menos ${rot}">−</button>` : ''}
+      <output>${num(v)}</output>
+      ${editavel ? `<button class="pl-b mais" data-mais="${k}" aria-label="Mais ${rot}">+</button>` : ''}</div>
+    <div class="pl-meta">${meta ? `meta ${num(meta)}${v >= meta ? ' · batida' : ` · faltam ${num(meta - v)}`}` : 'sem meta'}</div>
+    ${barra(v, meta)}</div>`;
+}
+
+function minhaArea(d, m) {
+  const r = meu(d);
+  const ed = d === today();
+  const mats = r.matriculas || [];
+  return `<section class="card pl-eu">
+    <header class="card-head"><div><p class="hj-k">Seu dia${ed ? '' : ' · ' + fmtDateLong(d)}</p><h2>${esc(euNome())}</h2></div>
+      ${ed ? `<button class="btn primary" data-act="matricula">${ICON.plus} Registrar matrícula</button>` : ''}</header>
+    <div class="pl-conts">
+      ${ETAPAS.map(([k, rot, sub]) => contador(k, rot, sub, r[k] || 0, m[k], ed)).join('')}
+      <div class="pl-cont mat${mats.length >= m.matriculas && m.matriculas ? ' bateu' : ''}">
+        <div class="pl-ch"><b>Matrículas</b><small>fechadas hoje</small></div>
+        <div class="pl-num"><output>${num(mats.length)}</output></div>
+        <div class="pl-meta">${m.matriculas ? `meta ${num(m.matriculas)}${mats.length >= m.matriculas ? ' · batida' : ''}` : 'sem meta'}</div>
+        ${barra(mats.length, m.matriculas)}
+      </div>
+    </div>
+    ${mats.length ? `<ul class="pl-mats">${mats.map((x, i) => `<li><span>${esc(x.produto || 'Matrícula')}</span>${gestor() || x.valorDia ? `<small>${x.valorDia ? brl2(x.valorDia) + ' hoje' : ''}${x.parcelas ? ` · ${x.parcelas}x ${x.mensalidade ? brl2(x.mensalidade) : ''}` : ''}</small>` : ''}
+      ${ed ? `<button class="btn sm ghost" data-editar="${i}">Ajustar</button>` : ''}</li>`).join('')}</ul>` : ''}
+    <p class="pl-taxa">${taxas(r)}</p>
+  </section>`;
+}
+
+function taxas(r) {
+  const t = [['atenderam', div(r.atendidas, r.ligacoes)], ['deram atenção', div(r.atencao, r.atendidas)], ['matricularam', div(nMat(r), r.atencao)]];
+  return t.map(([l, v]) => `<span><b>${v === null ? '—' : pct(v, 0)}</b> ${l}</span>`).join('');
+}
+
+function placar(d, m) {
+  const rs = doDia(d).filter((r) => (r.ligacoes || r.atendidas || r.atencao || nMat(r)));
+  if (!rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
+  rs.sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0));
+  const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
+  return `<section class="card pl-rank">
+    <header class="card-head"><div><p class="hj-k">Placar do dia</p><h2>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h2></div></header>
+    ${rs.length ? `<div class="table-wrap"><table class="tbl pl-tbl"><thead><tr><th>#</th><th>Pessoa</th><th class="r">Ligações</th><th class="r">Atenderam</th><th class="r">Atenção</th><th class="r">Matrículas</th></tr></thead><tbody>
+      ${rs.map((r, i) => `<tr class="${r.pessoaId === euId() ? 'eu' : ''}"><td>${i === 0 && lider ? '🏆' : i + 1}</td><td>${esc(r.pessoa || '—')}</td>
+        ${['ligacoes', 'atendidas', 'atencao'].map((k) => `<td class="r${m[k] && (r[k] || 0) >= m[k] ? ' ok' : ''}">${num(r[k] || 0)}</td>`).join('')}
+        <td class="r big${m.matriculas && nMat(r) >= m.matriculas ? ' ok' : ''}">${num(nMat(r))}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="muted">Ninguém lançou números neste dia.</p>'}
+  </section>`;
+}
+
+function totais(d) {
+  const rs = doDia(d);
+  const t = { ligacoes: sum(rs, (r) => r.ligacoes), atendidas: sum(rs, (r) => r.atendidas), atencao: sum(rs, (r) => r.atencao), mat: sum(rs, nMat), fat: sum(rs, fatDia), contrato: sum(rs, (r) => sum(r.matriculas || [], (x) => x.contrato)) };
+  return t;
+}
+
+function timeArea(d, m) {
+  const t = totais(d);
+  const pessoas = Math.max(1, doDia(d).length);
+  const kpi = (rot, v, meta) => `<article class="kpi"><h3>${rot}</h3><p class="kpi-v">${num(v)}</p><p class="kpi-d">${meta ? `meta do time ${num(meta * pessoas)}` : ''}</p></article>`;
+  return `<section class="card"><header class="card-head"><div><p class="hj-k">Time no dia</p><h2>${num(t.ligacoes)} ligações, ${num(t.mat)} matrícula${t.mat === 1 ? '' : 's'}</h2></div>
+    ${gestor() ? `<button class="btn" data-act="resumo">${ICON.arrow} Resumo do dia</button>` : ''}</header>
+    <section class="kpis">${kpi('Ligações', t.ligacoes, m.ligacoes)}${kpi('Atenderam', t.atendidas, m.atendidas)}${kpi('Deram atenção', t.atencao, m.atencao)}${kpi('Matrículas', t.mat, m.matriculas)}</section>
+    <p class="pl-taxa">${taxas({ ligacoes: t.ligacoes, atendidas: t.atendidas, atencao: t.atencao, matriculas: Array(t.mat) })}</p>
+  </section>`;
+}
+
+function interno(d, m) {
+  const blocos = [];
+  if (veConteudo()) {
+    const p = postsDia(d)?.feitos || 0;
+    blocos.push(`<div class="pl-cont${m.posts && p >= m.posts ? ' bateu' : ''}"><div class="pl-ch"><b>Posts</b><small>publicados no dia</small></div>
+      <div class="pl-num">${d === today() ? '<button class="pl-b" data-posts="-1" aria-label="Menos posts">−</button>' : ''}<output>${num(p)}</output>${d === today() ? '<button class="pl-b mais" data-posts="1" aria-label="Mais posts">+</button>' : ''}</div>
+      <div class="pl-meta">meta ${num(m.posts)}${p >= m.posts ? ' · batida' : ''}</div>${barra(p, m.posts)}</div>`);
+  }
+  if (gestor()) {
+    const t = totais(d);
+    const ano = d.slice(0, 4);
+    const doAno = store.all(COLL).filter((r) => (r.data || '').startsWith(ano) && r.tipo !== 'posts');
+    const fatAno = sum(doAno, fatDia); const contratoAno = sum(doAno, (r) => sum(r.matriculas || [], (x) => x.contrato));
+    blocos.push(`<div class="pl-cont${m.faturamento && t.fat >= m.faturamento ? ' bateu' : ''}"><div class="pl-ch"><b>Faturamento do dia</b><small>entrada no ato</small></div>
+      <div class="pl-num"><output>${brl(t.fat)}</output></div>
+      <div class="pl-meta">${m.faturamento ? `meta ${brl(m.faturamento)}` : 'defina a meta em Metas do dia'}</div>${barra(t.fat, m.faturamento)}</div>`);
+    blocos.push(`<div class="pl-cont"><div class="pl-ch"><b>Contratado no ano</b><small>${ano}, somando as parcelas</small></div>
+      <div class="pl-num"><output>${brl(contratoAno)}</output></div><div class="pl-meta">entrou no ato: ${brl(fatAno)} · hoje contratou ${brl(t.contrato)}</div></div>`);
+  }
+  if (!blocos.length) return '';
+  return `<section class="card pl-int"><header class="card-head"><div><p class="hj-k">Uso interno</p><h2>${gestor() ? 'Conteúdo e faturamento' : 'Conteúdo do dia'}</h2></div>
+    ${gestor() ? `<button class="btn sm" data-act="metas">Metas do dia</button>` : ''}</header><div class="pl-conts">${blocos.join('')}</div></section>`;
+}
+
+export function render() {
+  const t = today();
+  if (!dia) dia = t;
+  const m = metas();
+  const nav = `<div class="pl-dias"><button class="btn sm ghost" data-dia="-1" aria-label="Dia anterior">‹</button>
+    <b>${dia === t ? 'Hoje' : esc(fmtDow(dia))}, ${esc(fmtDateLong(dia))}</b>
+    <button class="btn sm ghost" data-dia="1" aria-label="Próximo dia"${dia >= t ? ' disabled' : ''}>›</button>
+    ${dia !== t ? '<button class="btn sm" data-dia="0">Voltar para hoje</button>' : ''}</div>`;
+  return nav + minhaArea(dia, m) + placar(dia, m) + timeArea(dia, m) + interno(dia, m);
+}
+
+// ——— ações ———
+function produtos() { return store.all('products').filter((p) => p.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome)); }
+function contratoDe(x) { return (Number(x.valorDia) || 0) + (Number(x.parcelas) || 0) * (Number(x.mensalidade) || 0); }
+
+function matriculaDialog(ctx, idx) {
+  const r = meu(today());
+  const atual = idx != null ? r.matriculas[idx] : null;
+  const ps = produtos();
+  openDialog({
+    title: atual ? 'Ajustar matrícula' : 'Registrar matrícula',
+    fields: [
+      { name: 'produtoId', label: 'Curso / plano', type: 'select', options: [['', ps.length ? 'Escolha o curso' : 'Curso rápido (sem cadastro)'], ...ps.map((p) => [p.id, p.nome + (p.parcelas ? ` · ${p.parcelas}x` : '')])], value: atual?.produtoId || '', full: true },
+      { name: 'valorDia', label: 'Valor pago hoje (R$)', type: 'number', value: atual?.valorDia, hint: 'Entrada, taxa de matrícula ou valor à vista.' },
+      { name: 'parcelas', label: 'Parcelas', type: 'number', value: atual?.parcelas },
+      { name: 'mensalidade', label: 'Valor da parcela (R$)', type: 'number', value: atual?.mensalidade },
+    ],
+    html: '<p class="hint">Sem nome nem telefone do aluno: aqui só entra o número. Os planos (ex.: Técnico em Enfermagem, 28 parcelas) são cadastrados em Configurações › Produtos.</p>',
+    onOpen: (form) => {
+      form.querySelector('[name=produtoId]').addEventListener('change', (e) => {
+        const p = store.get('products', e.target.value); if (!p) return;
+        const set = (n, v) => { if (v != null && v !== '') form.querySelector(`[name=${n}]`).value = v; };
+        set('valorDia', p.taxaMatricula ?? p.valor); set('parcelas', p.parcelas); set('mensalidade', p.mensalidade);
+      });
+    },
+    onSave: (d) => {
+      if ([d.valorDia, d.parcelas, d.mensalidade].some((v) => (v ?? 0) < 0)) { toast('Valores não podem ser negativos.', 'bad'); return false; }
+      const p = store.get('products', d.produtoId);
+      const x = { produtoId: d.produtoId || '', produto: p?.nome || 'Curso rápido', valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
+      x.contrato = contratoDe(x);
+      const mats = [...(r.matriculas || [])];
+      if (atual) mats[idx] = x; else mats.push(x);
+      salvar({ ...r, matriculas: mats });
+      ctx.refresh();
+      if (!atual) setTimeout(() => comemorar(x), 60);
+    },
+    onDelete: atual ? () => { const mats = r.matriculas.filter((_, i) => i !== idx); salvar({ ...r, matriculas: mats }); ctx.refresh(); } : null,
+    deleteLabel: 'Remover matrícula',
+  });
+}
+
+function comemorar(x) {
+  const n = nMat(meu(today()));
+  const txt = `🎉 MATRÍCULA! ${euNome()} acabou de fechar ${x.produto}. É a ${n}ª dele(a) hoje. Bora, time! 🚀`;
+  openDialog({
+    title: 'Matrícula registrada!',
+    html: `<div class="pl-festa"><p class="pl-festa-n">${n}ª de hoje</p><p>Comemore no grupo do time:</p><blockquote>${esc(txt)}</blockquote></div>`,
+    saveLabel: 'Mandar no grupo do WhatsApp',
+    onSave: () => { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener'); },
+  });
+}
+
+export function resumoTexto(d) {
+  const m = metas(); const rs = doDia(d).sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0));
+  const t = totais(d); const posts = postsDia(d)?.feitos || 0;
+  const ok = (v, meta) => (meta ? (v >= meta ? ' ✅' : ` (meta ${meta})`) : '');
+  const linhas = rs.map((r, i) => `${i + 1}. ${r.pessoa}: ${r.ligacoes || 0} lig · ${r.atendidas || 0} atend · ${r.atencao || 0} atenção · ${nMat(r)} matr.${ok(r.ligacoes || 0, m.ligacoes)}`);
+  return [
+    `📊 Resumo do dia ${fmtDateLong(d)}`,
+    '',
+    `Ligações: ${t.ligacoes} · Atenderam: ${t.atendidas} · Atenção: ${t.atencao} · Matrículas: ${t.mat}`,
+    `Faturamento do dia: ${brl2(t.fat)} · Contratado: ${brl2(t.contrato)}`,
+    `Posts: ${posts}/${m.posts}`,
+    '',
+    '🏆 Placar',
+    ...(linhas.length ? linhas : ['Ninguém lançou números.']),
+  ].join('\n');
+}
+
+function resumoDialog() {
+  const txt = resumoTexto(dia);
+  const fone = String(store.settings().whatsCoordenador || '').replace(/\D/g, '');
+  openDialog({
+    title: 'Resumo do dia',
+    html: `<pre class="pl-resumo">${esc(txt)}</pre><p class="hint">${fone ? 'Vai para o número da coordenação salvo em Metas do dia.' : 'Salve o seu WhatsApp em Metas do dia para mandar direto para você.'}</p><button type="button" class="btn sm" id="pl-copiar">Copiar texto</button>`,
+    saveLabel: 'Enviar no WhatsApp',
+    onOpen: (f) => f.querySelector('#pl-copiar')?.addEventListener('click', () => copyText(txt)),
+    onSave: () => { window.open(`https://wa.me/${fone}?text=` + encodeURIComponent(txt), '_blank', 'noopener'); },
+  });
+}
+
+function metasDialog(ctx) {
+  const m = metas(); const s = store.settings();
+  openDialog({
+    title: 'Metas do dia',
+    fields: [
+      { type: 'section', label: 'Por pessoa, todo dia' },
+      { name: 'ligacoes', label: 'Ligações', type: 'number', value: m.ligacoes },
+      { name: 'atendidas', label: 'Atenderam', type: 'number', value: m.atendidas },
+      { name: 'atencao', label: 'Deram atenção', type: 'number', value: m.atencao },
+      { name: 'matriculas', label: 'Matrículas', type: 'number', value: m.matriculas },
+      { type: 'section', label: 'Do time, todo dia (interno)' },
+      { name: 'posts', label: 'Posts', type: 'number', value: m.posts },
+      { name: 'faturamento', label: 'Faturamento (R$)', type: 'number', value: m.faturamento },
+      { name: 'whatsCoordenador', label: 'Seu WhatsApp para o resumo', value: s.whatsCoordenador, placeholder: '61 99999-9999', full: true },
+    ],
+    onSave: (d) => {
+      const { whatsCoordenador, ...md } = d;
+      Object.keys(md).forEach((k) => { md[k] = Math.max(0, Number(md[k]) || 0); });
+      store.put('settings', { ...store.settings(), id: 'main', metasDia: md, whatsCoordenador });
+      toast('Metas salvas.'); ctx.refresh();
+    },
+  });
+}
+
+export function mount(root, ctx) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const ds = b.dataset;
+    if (ds.dia != null) { const n = Number(ds.dia); dia = n === 0 ? today() : addDays(dia, n); if (dia > today()) dia = today(); return ctx.refresh(); }
+    if (ds.mais || ds.menos) {
+      const k = ds.mais || ds.menos; const r = meu(today());
+      const v = Math.max(0, (r[k] || 0) + (ds.mais ? 1 : -1));
+      salvar({ ...r, [k]: v });
+      if (ds.mais && k === 'ligacoes' && v === metas().ligacoes) toast('Meta de ligações batida! 🔥');
+      return ctx.refresh();
+    }
+    if (ds.posts) { const p = postsDia(today()) || { id: idDe(today(), 'posts'), data: today(), tipo: 'posts', feitos: 0 }; store.put(COLL, { ...p, feitos: Math.max(0, (p.feitos || 0) + Number(ds.posts)) }); return ctx.refresh(); }
+    if (ds.editar != null) return matriculaDialog(ctx, Number(ds.editar));
+    if (ds.act === 'matricula') return matriculaDialog(ctx);
+    if (ds.act === 'resumo') return resumoDialog();
+    if (ds.act === 'metas') return metasDialog(ctx);
+  });
+}
