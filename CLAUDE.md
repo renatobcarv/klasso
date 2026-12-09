@@ -17,10 +17,11 @@ Fale com o usuário em **português**, tom de mentor: direto, honesto, sem bajul
 
 ## Marca e paleta (decididas pelo usuário — não mudar sem pedir)
 - Nome **Klasso**. Logo: `assets/klasso-logo.png` (K lima+roxo com seta + "klasso" branco), símbolo `assets/klasso-mark.png`.
-- **Paleta única** (Toxic Luxury foi removida a pedido): preto `#050506`, lima `#C6FF00` (`--primary`),
-  roxo royal `#8B00FF` (`--royal`), branco. Superfícies neutras (`--card #0c0c10`), sem tom verde-floresta.
+- **Paleta (dez/2026, pedido do usuário):** preto `#000`, Clean White `#FFFFFF` (`--primary`, ação),
+  True Violet `#5521F1` (`--royal`, destaque), Deep Graphite `#171717` (`--card`). A lima saiu.
+  Padrão em `CORES_PADRAO` (`js/brand.js`); a escola pode trocar em Configurações › Escola › Cores. CSS sem cor fixa: use as variáveis.
 - Roxo = estrutura/destaque (item ativo do menu, bloco da patente). Lima = ação e detalhe (CTAs, ícone ativo, barras).
-- **NUNCA ciano/azul.** Páginas públicas podem ter seções claras "branco tech".
+- Evitar ciano/azul claro (o violeta #5521F1 foi escolhido pelo usuário). Páginas públicas podem ter seções claras "branco tech".
 - Sem "cara de IA": visual premium, ícones SVG (`ICON` em `js/ui.js`). `--muted` é cor de FUNDO, não de texto.
 - **Mascote: águia** (visão de cima do funil). `assets/aguia.webp` (em voo, roxa, seção "Visão de águia" das vendas)
   e `assets/aguia-rosto.webp` (rosto, olho lima, painel do login/cadastro). Sem brilho verde em volta da águia (pedido do usuário);

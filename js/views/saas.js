@@ -42,7 +42,7 @@ export function render() {
   const o = org();
   return `
   <section class="card saas"><header class="card-head"><div><h2>Marca (white-label)</h2><p class="muted">Nome, logotipo e cores que a sua equipe e seus clientes veem</p></div><button class="btn sm" data-saas="marca">Editar marca</button></header>
-    <div class="wl-prev" style="--p:${esc(o.branding?.primaria || '#c6ff00')};--s:${esc(o.branding?.secundaria || '#8b00ff')}">
+    <div class="wl-prev" style="--p:${esc(o.branding?.primaria || '#ffffff')};--s:${esc(o.branding?.secundaria || '#5521f1')}">
       ${o.branding?.logo ? `<img src="${esc(o.branding.logo)}" alt="" class="wl-logo">` : '<span class="wl-dot"></span>'}
       <div><b>${esc(o.branding?.nome || 'Klasso')}</b><small>${o.branding?.primaria ? 'Cores próprias aplicadas' : 'Usando a marca padrão'}</small></div>
     </div></section>

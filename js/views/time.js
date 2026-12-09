@@ -13,14 +13,14 @@ const podeConvidar = () => store.mode === 'supabase' && isAdminRole(auth.member?
 const btnConvite = () => (podeConvidar() ? `<button class="btn primary" data-act="convidar">${ICON.plus} Convidar pessoa</button>` : '');
 
 export const FUNCOES = {
-  lider: { nome: 'Líder', icone: '♛', a: '#c6ff00', b: '#7a9e00', faz: 'Define a direção, cobra o ritmo e destrava o time.' },
-  closer: { nome: 'Closer', icone: '◆', a: '#ffffff', b: '#c6ff00', faz: 'Transforma conversa em matrícula paga.' },
-  sdr: { nome: 'Atendimento / SDR', icone: '✆', a: '#9fd100', b: '#4d6b00', faz: 'Responde rápido e qualifica cada lead.' },
-  trafego: { nome: 'Gestor de Tráfego', icone: '➹', a: '#8b00ff', b: '#b56bff', faz: 'Cuida da verba, dos públicos e do custo por resultado.' },
-  copy: { nome: 'Copywriter', icone: '✎', a: '#b56bff', b: '#e2c6ff', faz: 'Escreve o que faz o lead responder.' },
-  social: { nome: 'Social Media', icone: '✦', a: '#c6ff00', b: '#8b00ff', faz: 'Mantém a constância e o engajamento nas redes.' },
-  design: { nome: 'Criativos / Design', icone: '◐', a: '#e2c6ff', b: '#8b00ff', faz: 'Cria as peças e vídeos que param a rolagem.' },
-  financeiro: { nome: 'Financeiro', icone: '$', a: '#f5f5f5', b: '#9fd100', faz: 'Cobra, confere pagamentos e protege o caixa.' },
+  lider: { nome: 'Líder', icone: '♛', a: '#ffffff', b: '#8f6bff', faz: 'Define a direção, cobra o ritmo e destrava o time.' },
+  closer: { nome: 'Closer', icone: '◆', a: '#ffffff', b: '#ffffff', faz: 'Transforma conversa em matrícula paga.' },
+  sdr: { nome: 'Atendimento / SDR', icone: '✆', a: '#a58bff', b: '#3a14b0', faz: 'Responde rápido e qualifica cada lead.' },
+  trafego: { nome: 'Gestor de Tráfego', icone: '➹', a: '#5521f1', b: '#8f6bff', faz: 'Cuida da verba, dos públicos e do custo por resultado.' },
+  copy: { nome: 'Copywriter', icone: '✎', a: '#8f6bff', b: '#d6ccff', faz: 'Escreve o que faz o lead responder.' },
+  social: { nome: 'Social Media', icone: '✦', a: '#ffffff', b: '#5521f1', faz: 'Mantém a constância e o engajamento nas redes.' },
+  design: { nome: 'Criativos / Design', icone: '◐', a: '#d6ccff', b: '#5521f1', faz: 'Cria as peças e vídeos que param a rolagem.' },
+  financeiro: { nome: 'Financeiro', icone: '$', a: '#f5f5f5', b: '#a58bff', faz: 'Cobra, confere pagamentos e protege o caixa.' },
 };
 const KUDOS = ['🔥', '🚀', '👏', '🏆', '💡'];
 const iniciais = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();

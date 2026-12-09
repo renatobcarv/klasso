@@ -40,7 +40,7 @@ export function applyBranding(b = {}) {
 
 // ---------- Paleta (Toxic Luxury padrão, Acid Royal alternativa) ----------
 export const PALETAS = {
-  acid: { nome: 'Klasso', cores: ['#050506', '#C6FF00', '#8B00FF', '#FFFFFF'] },
+  acid: { nome: 'Klasso', cores: ['#000000', '#FFFFFF', '#5521F1', '#171717'] },
 };
 const PK = 'flowclass.paleta';
 export const paletaAtual = () => 'acid'; // uma paleta só: Klasso
@@ -50,8 +50,8 @@ export function applyPaleta(id = paletaAtual()) {
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = '#060706';
 }
 
-// ---------- Cores do app (Configurações › Escola › Cores). Padrão: lima #C6FF00 e roxo #8B00FF ----------
-export const CORES_PADRAO = { acao: '#C6FF00', destaque: '#8B00FF' };
+// ---------- Cores do app (Configurações › Escola › Cores). Padrão (dez/2026): branco #FFFFFF, violeta #5521F1, grafite #171717 ----------
+export const CORES_PADRAO = { acao: '#FFFFFF', destaque: '#5521F1' };
 const rgbDe = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mistura = (h, alvo, t) => '#' + rgbDe(h).map((c, i) => Math.round(c + (alvo[i] - c) * t).toString(16).padStart(2, '0')).join('');
 export function aplicarCores(c = {}) {

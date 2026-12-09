@@ -2360,3 +2360,14 @@ dialog.wa-qr-dlg { width: min(400px, calc(100vw - 32px)); padding: var(--space-6
 @media (prefers-reduced-motion: reduce) { .pl-deg i, .pl-num output, .pl-selo, .pl-pd, .pl-reta, .pl-cont.bateu { animation: none !important; } }
 .pl-mp input { width: 90px; padding: 8px; border-radius: 10px; border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .04); color: inherit; font: inherit; }
 .pl-mp td:first-child { font-weight: 600; white-space: nowrap; }
+
+/* ===== Paleta dez/2026 (pedido do usuário): Clean White #FFFFFF · True Violet #5521F1 · Deep Graphite #171717 sobre preto.
+   Branco = ação (botões, metas batidas). Violeta = destaque/estrutura. Grafite = cartões. Cores vêm de aplicarCores(). ===== */
+:root, :root[data-paleta], :root[data-paleta="acid"] {
+  --background: #000000; --bg: #000000; --card: #171717; --surface: #1f1f1f; --muted: #262626; --disabled: #1a1a1a; --border: #2a2a2a;
+  --forest: #171717; --chart-grid: #262626; --c-emerald: #a58bff; --chart-3: #a58bff;
+}
+:root:not([data-theme="light"]) body { background: radial-gradient(60vw 45vh at 100% 0%, rgb(var(--royal-rgb) / .16), transparent 70%), #000; }
+:root:not([data-theme="light"]) .side { background: #0d0d0d; }
+.btn.primary, .nav a[aria-current="page"], .bottom-nav a[aria-current="page"] { background: var(--primary); color: var(--primary-foreground); box-shadow: none; }
+.pl-deg.ok i.on, .pl-bar.ok span { background: #fff; }
