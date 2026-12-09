@@ -70,19 +70,9 @@ export function render(ctx = {}) {
 
   P.plano = isSb ? saas.renderPlano() : `<section class="card"><header class="card-head"><div><h2>Plano</h2></div></header><p class="note">Teste grátis por 7 dias, sem cartão. <a href="/planos" target="_blank" rel="noopener">Ver planos</a></p></section>`;
 
-  P.integracoes = `${isSb ? saas.renderWhatsApp() : ''}
+  P.integracoes = `
   <section class="card"><header class="card-head"><div><h2>Ferramentas de IA</h2><p class="muted">O que a IA já faz no Klasso e o que vem por aí. Marque o que você quer usar: isso define a nossa fila de integrações</p></div></header>
     <div class="ia-cat">${FERRAMENTAS_IA.map((f) => { const quer = (s.iaInteresse || []).includes(f.id); return `<div class="ia-tool ${f.status}"><span class="ia-ic">${ICON[f.id === 'claude' ? 'ia' : f.id === 'higgsfield' ? 'f_motion' : f.id === 'imagem' ? 'f_post' : f.id === 'voz' ? 'f_live' : f.id === 'canva' ? 'f_arte' : 'raio']}</span><div><b>${esc(f.nome)}</b><small>${esc(f.faz)}</small></div>${f.status === 'ativo' ? `<span class="badge good">${iaOnline() ? 'Ativo' : 'Com conta'}</span>` : `<button type="button" class="btn sm ${quer ? 'primary' : ''}" data-ia-quero="${f.id}">${quer ? 'Na sua lista' : 'Quero usar'}</button>`}</div>`; }).join('')}</div>
-  </section>
-  <section class="card">
-    <header class="card-head"><div><h2>Meta Ads</h2><p class="muted">Gasto, alcance e conversas por anúncio, todo dia, sem importar planilha</p></div></header>
-    <label class="check-field"><input type="checkbox" data-cfg-toggle="metaSync"${s.metaSync ? ' checked' : ''}${isSb ? '' : ' disabled'}> Sincronização automática com o Meta Ads</label>
-    <p class="hint">${isSb ? 'Ao ligar, o Klasso busca os números da sua conta de anúncios. Enquanto a conexão não é ativada pelo nosso time, você pode importar o relatório do Meta em Meta Ads › Importar.' : 'Disponível com conta criada.'}</p>
-  </section>
-  <section class="card">
-    <header class="card-head"><div><h2>WhatsApp no Funil</h2><p class="muted">Abrir as conversas dentro do app em vez do WhatsApp do celular</p></div></header>
-    <label class="check-field"><input type="checkbox" data-cfg-toggle="whatsappApi"${s.whatsappApi ? ' checked' : ''}${isSb ? '' : ' disabled'}> Usar a conversa do WhatsApp oficial dentro do Funil</label>
-    <p class="hint">Desligado, o botão WhatsApp do cartão abre o seu WhatsApp com a mensagem pronta.</p>
   </section>`;
 
   P.dados = `
