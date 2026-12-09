@@ -286,7 +286,7 @@ function selosLado(d, r, m) {
 // Ranking em formato de leaderboard: posição, pessoa, barra de progresso do dia, números e comparação.
 function leaderboard(d, rs) {
   const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
-  return `<section class="card hud-lb"><header class="hud-h"><div><p class="hj-k">Placar do dia</p><h3>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h3></div></header>
+  return `<section class="card hud-lb"><header class="hud-h"><div><p class="hj-k">Placar do dia</p><h3>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h3></div>${rs.length ? '<button class="btn sm" data-act="copiarplacar">Copiar placar</button>' : ''}</header>
     ${rs.length ? `<div class="lb-head"><span>#</span><span>Pessoa</span><span>Progresso do dia</span><span>Lig.</span><span>Atenção</span><span>Matr.</span></div><ol class="lb">${rs.map((r, i) => {
       const mp = metasDe(r.pessoaId); const p = progressoDia(r, mp); const seq = sequencia(r.pessoaId, mp.ligacoes, d); const sel = selosDe(r, rs, mp.ligacoes); const on = ontem(r.pessoaId, d); const x = on ? (r.ligacoes || 0) - on.ligacoes : null;
       return `<li class="${r.pessoaId === euId() ? 'eu' : ''}${i < 3 ? ' top t' + (i + 1) : ''}"><span class="lb-pos">${i < 3 ? MEDALHA(i) : i + 1}</span>
@@ -390,6 +390,30 @@ export function resumoTexto(d) {
   ].join('\n');
 }
 
+// Mensagem pronta do placar para o grupo do time no WhatsApp.
+export function placarTexto(d) {
+  const rs = rankingDe(d).filter((r) => r.ligacoes || r.atendidas || r.atencao || nMat(r));
+  const mt = metasTime(); const t = totais(d);
+  const ws = weekStart(d); const sem = somaPeriodo(ws, addDays(ws, 6));
+  const med = ['🥇', '🥈', '🥉'];
+  const linhas = rs.map((r, i) => `${med[i] || (i + 1) + 'º'} ${(r.pessoa || '—').split(' ')[0]}: ${num(nMat(r))} matrícula${nMat(r) === 1 ? '' : 's'} · ${num(r.ligacoes || 0)} ligações · ${num(r.atencao || 0)} interessados`);
+  const fd = mt.dia.matriculas ? Math.max(0, mt.dia.matriculas - t.mat) : 0; const fs = mt.semana.matriculas ? Math.max(0, mt.semana.matriculas - sem.matriculas) : 0;
+  return [`🏆 *PLACAR DO DIA · ${fmtDate(d)}*`, '', ...(linhas.length ? linhas : ['Ninguém lançou ainda. Quem abre o placar?']), '',
+    `📞 Time: ${num(t.ligacoes)} ligações · ${num(t.mat)} matrícula${t.mat === 1 ? '' : 's'}`,
+    mt.dia.matriculas ? (fd ? `🎯 Hoje: faltam ${num(fd)} para a meta de ${num(mt.dia.matriculas)}` : `🎯 Meta do dia batida! (${num(mt.dia.matriculas)})`) : '',
+    mt.semana.matriculas ? (fs ? `📅 Semana: ${num(sem.matriculas)}/${num(mt.semana.matriculas)}, faltam ${num(fs)}` : `📅 Meta da semana batida! 🎉`) : '',
+    '', rs[0] && nMat(rs[0]) ? `Bora, time! Quem passa ${(rs[0].pessoa || '').split(' ')[0]} hoje? 🚀` : 'Bora, time! A primeira matrícula do dia é de quem? 🚀'].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i > 0)).join('\n').trim();
+}
+function placarDialog() {
+  const txt = placarTexto(dia);
+  openDialog({
+    title: 'Mensagem do placar',
+    html: `<pre class="pl-resumo">${esc(txt)}</pre><p class="hint">Cole no grupo do time. Sem dinheiro na mensagem: faturamento fica só aqui dentro.</p><button type="button" class="btn sm" id="pl-copiar">Copiar texto</button>`,
+    saveLabel: 'Abrir no WhatsApp',
+    onOpen: (f) => f.querySelector('#pl-copiar')?.addEventListener('click', () => copyText(txt)),
+    onSave: () => { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener'); },
+  });
+}
 function resumoDialog() {
   if (!escolaConta() && dia === today()) { const r = meu(today()); if (!r.resumoEm) salvar({ ...r, resumoEm: new Date().toISOString() }); }
   const txt = resumoTexto(dia);
@@ -513,6 +537,7 @@ export function mount(root, ctx) {
     if (ds.editar != null) return matriculaDialog(ctx, Number(ds.editar));
     if (ds.act === 'matricula') return matriculaDialog(ctx);
     if (ds.act === 'resumo') return resumoDialog();
+    if (ds.act === 'copiarplacar') return placarDialog();
     if (ds.act === 'metas') return metasDialog(ctx);
     if (ds.act === 'metaspessoa') return metasPessoaDialog(ctx);
     if (ds.act === 'metastipo') return metasTipoDialog(ctx);
