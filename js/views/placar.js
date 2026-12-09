@@ -81,7 +81,7 @@ function taxas(r) {
 
 function placar(d, m) {
   const rs = doDia(d).filter((r) => (r.ligacoes || r.atendidas || r.atencao || nMat(r)));
-  if (!rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
+  if (!gestor() && !rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
   rs.sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0));
   const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
   return `<section class="card pl-rank">
@@ -141,6 +141,23 @@ function hero(d) {
   </section>`;
 }
 
+// Visão da escola (dono/coordenação): dinheiro, conversão do time e quem ainda não lançou.
+function escola(d) {
+  const ws = weekStart(d); const ms = d.slice(0, 8) + '01';
+  const rsMes = store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= ms && r.data <= d);
+  const contratoMes = sum(rsMes, (r) => sum(r.matriculas || [], (x) => x.contrato));
+  const hoje = somaPeriodo(d, d), sem = somaPeriodo(ws, addDays(ws, 6)), mes = somaPeriodo(ms, d);
+  const t = totais(d);
+  const lancou = new Set(doDia(d).filter((r) => r.ligacoes || r.atendidas || r.atencao || nMat(r)).map((r) => (r.pessoa || '').trim().toLowerCase()));
+  const faltam = store.all('team').filter((m) => m.ativo !== false && !lancou.has((m.nome || '').trim().toLowerCase())).map((m) => m.nome);
+  const k = (rot, v, sub) => `<article class="kpi"><h3>${rot}</h3><p class="kpi-v">${v}</p><p class="kpi-d">${sub}</p></article>`;
+  return `<section class="card pl-escola"><header class="card-head"><div><p class="hj-k">Visão da escola</p><h2>${brl(hoje.faturamento)} hoje · ${num(mes.matriculas)} matrícula${mes.matriculas === 1 ? '' : 's'} no mês</h2></div></header>
+    <section class="kpis">${k('Faturamento hoje', brl(hoje.faturamento), `${num(hoje.matriculas)} matrícula(s)`)}${k('Faturamento na semana', brl(sem.faturamento), `${num(sem.matriculas)} matrícula(s)`)}${k('Faturamento no mês', brl(mes.faturamento), `${num(mes.matriculas)} matrícula(s)`)}${k('Contratado no mês', brl(contratoMes), 'entrada + parcelas')}</section>
+    <p class="pl-taxa">${taxas({ ligacoes: t.ligacoes, atendidas: t.atendidas, atencao: t.atencao, matriculas: Array(t.mat) })}</p>
+    ${d === today() && faltam.length ? `<p class="pl-falta">⚠️ Ainda não lançaram hoje: <b>${faltam.map(esc).join(', ')}</b></p>` : ''}
+  </section>`;
+}
+
 function interno(d, m) {
   const blocos = [];
   if (veConteudo()) {
@@ -149,19 +166,8 @@ function interno(d, m) {
       <div class="pl-num">${d === today() ? '<button class="pl-b" data-posts="-1" aria-label="Menos posts">−</button>' : ''}<output>${num(p)}</output>${d === today() ? '<button class="pl-b mais" data-posts="1" aria-label="Mais posts">+</button>' : ''}</div>
       <div class="pl-meta">meta ${num(m.posts)}${p >= m.posts ? ' · batida' : ''}</div>${barra(p, m.posts)}</div>`);
   }
-  if (gestor()) {
-    const t = totais(d);
-    const ano = d.slice(0, 4);
-    const doAno = store.all(COLL).filter((r) => (r.data || '').startsWith(ano) && r.tipo !== 'posts');
-    const fatAno = sum(doAno, fatDia); const contratoAno = sum(doAno, (r) => sum(r.matriculas || [], (x) => x.contrato));
-    blocos.push(`<div class="pl-cont${m.faturamento && t.fat >= m.faturamento ? ' bateu' : ''}"><div class="pl-ch"><b>Faturamento do dia</b><small>entrada no ato</small></div>
-      <div class="pl-num"><output>${brl(t.fat)}</output></div>
-      <div class="pl-meta">${m.faturamento ? `meta ${brl(m.faturamento)}` : 'defina em Editar metas'}</div>${barra(t.fat, m.faturamento)}</div>`);
-    blocos.push(`<div class="pl-cont"><div class="pl-ch"><b>Contratado no ano</b><small>${ano}, somando as parcelas</small></div>
-      <div class="pl-num"><output>${brl(contratoAno)}</output></div><div class="pl-meta">entrou no ato: ${brl(fatAno)} · hoje contratou ${brl(t.contrato)}</div></div>`);
-  }
   if (!blocos.length) return '';
-  return `<section class="card pl-int"><header class="card-head"><div><p class="hj-k">Uso interno</p><h2>${gestor() ? 'Conteúdo e faturamento' : 'Conteúdo do dia'}</h2></div>
+  return `<section class="card pl-int"><header class="card-head"><div><p class="hj-k">Uso interno</p><h2>Posts do dia</h2></div>
     </header><div class="pl-conts">${blocos.join('')}</div></section>`;
 }
 
@@ -169,7 +175,9 @@ export function render() {
   const t = today();
   if (!dia) dia = t;
   const m = metas();
-  return hero(dia) + minhaArea(dia, m) + placar(dia, m) + interno(dia, m);
+  return gestor()
+    ? hero(dia) + escola(dia) + placar(dia, m) + interno(dia, m)
+    : hero(dia) + minhaArea(dia, m) + placar(dia, m) + interno(dia, m);
 }
 
 // ——— ações ———
