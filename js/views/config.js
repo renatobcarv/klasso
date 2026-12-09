@@ -137,13 +137,14 @@ async function loadConvites(root) {
   }));
 }
 
-export function convidarDialog(root) {
+export function convidarDialog(root, cargos = null) {
   const roles = Object.keys(ROLES).filter((r) => r !== 'owner').map((r) => [r, ROLES[r].nome]);
   const { dlg, err } = openDialog({
     title: 'Convidar pessoa', saveLabel: 'Gerar convite',
     fields: [
-      { name: 'role', label: 'Perfil no time', type: 'select', options: roles, value: 'sales', required: true },
-      { name: 'nome', label: 'Nome (opcional)', placeholder: 'Como vai aparecer no time' },
+      { name: 'nome', label: cargos ? 'Nome da pessoa' : 'Nome (opcional)', placeholder: 'Como vai aparecer no time', required: !!cargos },
+      ...(cargos ? [{ name: 'funcao', label: 'Cargo', type: 'select', options: cargos, value: 'closer', required: true }] : []),
+      { name: 'role', label: 'Acesso no sistema', type: 'select', options: roles, value: 'sales', required: true, hint: 'Vendas: lança o placar. Coordenador: edita metas e vê faturamento. Administrador: também gerencia a equipe.' },
       { name: 'email', label: 'E-mail (opcional)', type: 'email', placeholder: 'Só esse e-mail poderá usar', hint: 'Com e-mail, o convite vale só para essa pessoa.' },
       { name: 'usos', label: 'Quantas pessoas podem usar', type: 'select', options: [['1', '1 pessoa'], ['5', 'Até 5'], ['20', 'Até 20']], value: '1' },
       { name: 'dias', label: 'Validade', type: 'select', options: [['1', '1 dia'], ['7', '7 dias'], ['30', '30 dias']], value: '7' },
@@ -151,6 +152,7 @@ export function convidarDialog(root) {
     onSave: (d) => {
       auth.client.rpc('create_invite', { p_org: auth.org.id, p_role: d.role, p_email: d.email || null, p_nome: d.nome || null, p_usos: Number(d.usos), p_dias: Number(d.dias) }).then(({ data, error }) => {
         if (error) { toast(/plan limit/.test(error.message) ? 'Seu plano chegou ao limite de usuários. Mude de plano para convidar mais.' : error.message, 'bad'); return; }
+        if (cargos && d.nome && !store.all('team').some((m) => (m.nome || '').trim().toLowerCase() === d.nome.trim().toLowerCase())) store.put('team', { nome: d.nome, funcao: d.funcao, email: d.email || '', ativo: true, convite: data.code });
         conviteGerado(data, d); if (root) loadConvites(root);
       });
     },
