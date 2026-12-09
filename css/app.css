@@ -2274,3 +2274,6 @@ dialog.wa-qr-dlg { width: min(400px, calc(100vw - 32px)); padding: var(--space-6
 @media (max-width: 720px) { .pl-metas { grid-template-columns: 1fr; } .pl-anel-w { width: 88px; height: 88px; } }
 .pl-escola { margin-bottom: 16px; }
 .pl-falta { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(139,0,255,.14); font-size: 13px; }
+/* Ícones em quadrado: fundo roxo sólido e ícone branco (pedido do usuário: sem lima sobre roxo). */
+.pq-ic, .qst-ic, .au-ico, .hj-av, .cv-av { background: #8B00FF !important; color: #fff !important; border-color: transparent !important; box-shadow: none !important; }
+.pq-ic svg, .qst-ic svg, .au-ico svg, .hj-av svg { stroke: #fff; color: #fff; }
