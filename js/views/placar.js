@@ -7,6 +7,7 @@ import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div
 import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
+import { tipos, tiposOpts, nomeTipo, PERIODOS } from '../tipos.js';
 import { confete, tocar, vibrar, faisca, sequencia, ontem, selosDe, SELOS, somLigado, alternarSom, MEDALHA, CHAMA } from './placar-fx.js';
 
 const COLL = 'placar';
@@ -113,20 +114,50 @@ export function metasTime() {
   return { dia, semana, pessoas: n };
 }
 // Tipos de curso: cada um tem a sua meta (rápido vende muito e barato; técnico vende pouco e vale o ano).
-export const TIPOS = [['rapido', 'Cursos rápidos'], ['tecnico', 'Cursos técnicos'], ['outro', 'Outros']];
+
 const tipoProduto = (p) => p?.tipo || (p ? ((Number(p.parcelas) || 0) >= 12 ? 'tecnico' : 'rapido') : 'rapido');
 export const tipoDe = (x) => x.tipo || tipoProduto(x.produtoId ? store.get('products', x.produtoId) : null) || (((x.parcelas || 0) >= 12) ? 'tecnico' : 'rapido');
-function metasTipo() { const t = store.settings().metasTipo || {}; return { dia: t.dia || {}, semana: t.semana || {} }; }
+function metasTipo() { const t = store.settings().metasTipo || {}; return Object.fromEntries(PERIODOS.map(([p]) => [p, t[p] || {}])); }
 function porTipo(a, b) {
-  const out = { rapido: 0, tecnico: 0, outro: 0 };
+  const out = Object.fromEntries(tipos().map((t) => [t.id, 0]));
   store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b).forEach((r) => (r.matriculas || []).forEach((x) => { out[tipoDe(x)] = (out[tipoDe(x)] || 0) + 1; }));
   return out;
 }
 function blocoTipos(d) {
-  const mt = metasTipo(); const ws = weekStart(d); const h = porTipo(d, d); const w = porTipo(ws, addDays(ws, 6));
-  const linhas = TIPOS.filter(([k]) => mt.dia[k] || mt.semana[k] || h[k] || w[k]);
-  if (!linhas.length) return gestor() ? '<p class="hint">Defina metas separadas para cursos rápidos e técnicos em <b>Editar metas</b>.</p>' : '';
-  return `<div class="pl-tipos"><p class="hj-k">Por tipo de curso</p>${linhas.map(([k, nome]) => `<div class="pl-ml"><span>${nome}</span><b>${num(w[k])}<small> / ${mt.semana[k] ? num(mt.semana[k]) : '—'} na semana · hoje ${num(h[k])}${mt.dia[k] ? '/' + num(mt.dia[k]) : ''}</small></b>${barra(w[k], mt.semana[k])}</div>`).join('')}</div>`;
+  const mt = metasTipo(); const ws = weekStart(d);
+  const per = { dia: [d, d], semana: [ws, addDays(ws, 6)], mes: [d.slice(0, 8) + '01', d], ano: [d.slice(0, 5) + '01-01', d] };
+  const real = Object.fromEntries(PERIODOS.map(([p]) => [p, porTipo(...per[p])]));
+  const linhas = tipos().filter((t) => PERIODOS.some(([p]) => mt[p][t.id] || real[p][t.id]));
+  const acao = gestor() ? '<button class="btn sm" data-act="metastipo">Editar tipos e metas</button>' : '';
+  if (!linhas.length) return `<div class="pl-tipos"><p class="hj-k">Metas por tipo</p>${gestor() ? '<p class="hint">Separe metas de cursos rápidos e técnicos (dia, semana, mês e ano).</p>' : ''}${acao}</div>`;
+  const cel = (p, id) => { const v = real[p][id] || 0, m = mt[p][id]; return `<td><b>${num(v)}</b>${m ? `<small>/${num(m)}</small>${barra(v, m)}` : ''}</td>`; };
+  return `<div class="pl-tipos"><p class="hj-k">Metas por tipo</p><table class="pl-ttab"><thead><tr><th></th>${PERIODOS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead>
+    <tbody>${linhas.map((t) => `<tr><th>${esc(t.nome)}</th>${PERIODOS.map(([p]) => cel(p, t.id)).join('')}</tr>`).join('')}</tbody></table>${acao}</div>`;
+}
+function metasTipoDialog(ctx) {
+  const ts = tipos(); const mt = metasTipo();
+  const linhas = [...ts, { id: '', nome: '' }];
+  openDialog({
+    title: 'Tipos e metas por tipo',
+    fields: linhas.flatMap((t, i) => [
+      { type: 'section', label: t.id ? `Tipo ${i + 1}` : 'Novo tipo (opcional)' },
+      { name: 'n_' + i, label: 'Nome', value: t.nome, placeholder: 'ex.: Cursos técnicos, Pós, Idiomas…', full: true },
+      ...PERIODOS.map(([p, n]) => ({ name: `m_${i}_${p}`, label: 'Meta · ' + n, type: 'number', value: t.id ? mt[p][t.id] : '' })),
+    ]),
+    html: '<p class="hint">Apague o nome para remover um tipo. As metas valem para o time inteiro.</p>',
+    onSave: (d) => {
+      const n = (v) => Math.max(0, Number(v) || 0);
+      const novos = []; const metas = Object.fromEntries(PERIODOS.map(([p]) => [p, {}]));
+      linhas.forEach((t, i) => {
+        const nome = String(d['n_' + i] || '').trim(); if (!nome) return;
+        const id = t.id || 't' + Date.now().toString(36) + i;
+        novos.push({ id, nome }); PERIODOS.forEach(([p]) => { metas[p][id] = n(d[`m_${i}_${p}`]); });
+      });
+      if (!novos.length) { toast('Mantenha pelo menos um tipo.', 'bad'); return false; }
+      store.put('settings', { ...store.settings(), id: 'main', tipos: novos, metasTipo: metas });
+      toast('Tipos e metas salvos.'); ctx.refresh();
+    },
+  });
 }
 function somaPeriodo(a, b) {
   const rs = store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b);
@@ -294,8 +325,8 @@ function matriculaDialog(ctx, idx) {
   openDialog({
     title: atual ? 'Ajustar matrícula' : 'Registrar matrícula',
     fields: [
-      { name: 'produtoId', label: 'Curso / plano', type: 'select', options: [['', ps.length ? 'Escolha o curso' : 'Curso rápido (sem cadastro)'], ...ps.map((p) => [p.id, p.nome + (p.parcelas ? ` · ${p.parcelas}x` : '')])], value: atual?.produtoId || '', full: true },
-      { name: 'tipo', label: 'Tipo de curso', type: 'select', options: TIPOS, value: atual ? tipoDe(atual) : tipoProduto(null), full: true },
+      { name: 'produtoId', label: 'Curso / plano', type: 'select', options: [['', ps.length ? 'Escolha o curso' : 'Sem plano cadastrado'], ...ps.map((p) => [p.id, p.nome + (p.parcelas ? ` · ${p.parcelas}x` : '')])], value: atual?.produtoId || '', full: true },
+      { name: 'tipo', label: 'Tipo', type: 'select', options: tiposOpts(), value: atual ? tipoDe(atual) : tipoProduto(null), full: true },
       { name: 'valorDia', label: 'Valor pago hoje (R$)', type: 'number', value: atual?.valorDia, hint: 'Entrada, taxa de matrícula ou valor à vista.' },
       { name: 'parcelas', label: 'Parcelas', type: 'number', value: atual?.parcelas },
       { name: 'mensalidade', label: 'Valor da parcela (R$)', type: 'number', value: atual?.mensalidade },
@@ -311,7 +342,7 @@ function matriculaDialog(ctx, idx) {
     onSave: (d) => {
       if ([d.valorDia, d.parcelas, d.mensalidade].some((v) => (v ?? 0) < 0)) { toast('Valores não podem ser negativos.', 'bad'); return false; }
       const p = store.get('products', d.produtoId);
-      const x = { produtoId: d.produtoId || '', produto: p?.nome || ({ rapido: 'Curso rápido', tecnico: 'Curso técnico', outro: 'Outro' }[d.tipo] || 'Curso rápido'), tipo: d.tipo || 'rapido', valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
+      const x = { produtoId: d.produtoId || '', produto: p?.nome || nomeTipo(d.tipo || 'rapido'), tipo: d.tipo || tipos()[0].id, valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
       x.contrato = contratoDe(x);
       const mats = [...(r.matriculas || [])];
       if (atual) mats[idx] = x; else mats.push(x);
@@ -423,11 +454,6 @@ function metasDialog(ctx) {
       { name: 's_matriculas', label: 'Matrículas', type: 'number', value: mt.semana.matriculas },
       { name: 's_ligacoes', label: 'Ligações', type: 'number', value: mt.semana.ligacoes },
       { name: 's_faturamento', label: 'Faturamento (R$)', type: 'number', value: mt.semana.faturamento },
-      { type: 'section', label: 'Matrículas por tipo de curso (time inteiro)' },
-      ...TIPOS.flatMap(([k, nome]) => [
-        { name: 'td_' + k, label: nome + ' · dia', type: 'number', value: metasTipo().dia[k] },
-        { name: 'ts_' + k, label: nome + ' · semana', type: 'number', value: metasTipo().semana[k] },
-      ]),
       { type: 'section', label: 'Meta de cada pessoa, por dia' },
       { name: 'ligacoes', label: 'Ligações', type: 'number', value: m.ligacoes },
       { name: 'atendidas', label: 'Atenderam', type: 'number', value: m.atendidas },
@@ -442,7 +468,7 @@ function metasDialog(ctx) {
       const n = (v) => Math.max(0, Number(v) || 0);
       const pick = (pre) => ({ matriculas: n(d[pre + 'matriculas']), ligacoes: n(d[pre + 'ligacoes']), faturamento: n(d[pre + 'faturamento']) });
       const metasDia = { ligacoes: n(d.ligacoes), atendidas: n(d.atendidas), atencao: n(d.atencao), matriculas: n(d.matriculas), posts: n(d.posts), faturamento: n(d.d_faturamento) };
-      store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, metasTipo: { dia: Object.fromEntries(TIPOS.map(([k]) => [k, n(d['td_' + k])])), semana: Object.fromEntries(TIPOS.map(([k]) => [k, n(d['ts_' + k])])) }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
+      store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
       toast('Metas salvas.'); ctx.refresh();
     },
   });
@@ -480,5 +506,6 @@ export function mount(root, ctx) {
     if (ds.act === 'resumo') return resumoDialog();
     if (ds.act === 'metas') return metasDialog(ctx);
     if (ds.act === 'metaspessoa') return metasPessoaDialog(ctx);
+    if (ds.act === 'metastipo') return metasTipoDialog(ctx);
   });
 }

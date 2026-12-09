@@ -2519,3 +2519,9 @@ body { background: #000 !important; }
 .hud-escola [class*="grid"], .hud-escola .pl-esc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 @media (max-width: 760px) { .hud-escola [class*="grid"], .hud-escola .pl-esc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 [class*="kpi"] [class*="kpi"] { background: transparent !important; border: 0 !important; padding-left: 0; }
+.pl-ttab { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 13px; }
+.pl-ttab th, .pl-ttab td { padding: 6px 4px; text-align: left; vertical-align: top; }
+.pl-ttab thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; font-weight: 600; }
+.pl-ttab tbody th { font-weight: 600; white-space: nowrap; }
+.pl-ttab td small { opacity: .6; }
+.pl-ttab td .pl-bar, .pl-ttab td [class*="barra"] { margin-top: 4px; }
