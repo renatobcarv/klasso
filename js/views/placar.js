@@ -26,10 +26,19 @@ const gestor = () => isFull(papel());
 const escolaConta = () => !papel() || papel() === 'owner';
 const veConteudo = () => gestor() || papel() === 'social';
 export function metas() { return { ...METAS_PADRAO, ...(store.settings().metasDia || {}) }; }
-function euId() { return store.eu?.id || 'local'; }
+function euId() { return auth.user?.id || store.eu?.id || 'local'; }
 function euNome() { return store.eu?.nome || auth.member?.nome || 'Você'; }
 const idDe = (d, pid) => d + '_' + pid;
-const doDia = (d) => store.all(COLL).filter((r) => r.data === d && r.tipo !== 'posts');
+// Um registro por pessoa no dia. Se a mesma pessoa tiver dois (ex.: lançou antes do login carregar), soma os dois.
+const doDia = (d) => {
+  const porPessoa = new Map();
+  store.all(COLL).filter((r) => r.data === d && r.tipo !== 'posts' && !(store.mode === 'supabase' && r.pessoaId === 'local')).forEach((r) => {
+    const k = r.pessoaId || r.pessoa; const a = porPessoa.get(k);
+    if (!a) return porPessoa.set(k, r);
+    porPessoa.set(k, { ...a, ligacoes: (a.ligacoes || 0) + (r.ligacoes || 0), atendidas: (a.atendidas || 0) + (r.atendidas || 0), atencao: (a.atencao || 0) + (r.atencao || 0), matriculas: [...(a.matriculas || []), ...(r.matriculas || [])] });
+  });
+  return [...porPessoa.values()];
+};
 const postsDia = (d) => store.get(COLL, idDe(d, 'posts'));
 
 function meu(d) {
