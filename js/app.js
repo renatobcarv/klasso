@@ -31,25 +31,25 @@ import * as placar from './views/placar.js';
 const ALL_VIEWS = [
   // Menu organizado pelo trabalho (Vender, Divulgar, Gerir), não pelo módulo. "Hoje" é a tela inicial.
   { id: 'placar', label: 'Placar do dia', title: ['Placar', 'do', '*dia'], kicker: 'Metas diárias do time', mod: placar, group: '', noPeriod: true },
-  { id: 'hoje', label: 'Hoje', title: ['O que importa', '*hoje'], kicker: 'Sua fila do dia', mod: hoje, group: '', noPeriod: true },
+  { id: 'hoje', label: 'Hoje', title: ['O que importa', '*hoje'], kicker: 'Sua fila do dia', mod: hoje, group: '', noPeriod: true, oculto: true },
   { id: 'conversas', label: 'Conversas', title: ['*Conversas'], kicker: 'WhatsApp da escola', mod: conversas, group: 'Vender', noPeriod: true, oculto: true },
   { id: 'funil', label: 'Funil', title: ['Funil', '*comercial'], kicker: 'Do WhatsApp à matrícula', mod: funil, group: 'Vender', oculto: true },
   { id: 'matriculas', label: 'Matrículas', title: ['*Matrículas'], kicker: 'Quem comprou', mod: matriculas, group: 'Vender', oculto: true },
   { id: 'automacoes', label: 'Automações', title: ['*Automações'], kicker: 'Robô, fluxos e integrações', mod: automacoes, group: 'Vender', noPeriod: true, oculto: true },
-  { id: 'pauta', label: 'Pauta Viral', title: ['Pauta', '*Viral'], kicker: 'Criação de conteúdo', mod: pauta, group: 'Divulgar', noPeriod: true },
-  { id: 'calendario', label: 'Calendário', title: ['*Calendário', 'editorial'], kicker: 'Planejamento', mod: calendario, group: 'Divulgar', noPeriod: true },
-  { id: 'campanhas', label: 'Campanhas', title: ['Planejar', 'campanha'], kicker: 'Do quiz à matrícula', mod: campanhas, group: 'Divulgar', noPeriod: true, oculto: true },
-  { id: 'meta', label: 'Meta Ads', title: ['Meta', '*Ads'], kicker: 'Mídia paga', mod: meta, group: 'Divulgar', oculto: true },
-  { id: 'painel', label: 'Números', title: ['Visão', '*geral'], kicker: 'Do anúncio à matrícula', mod: painel, group: 'Gerir' },
-  { id: 'metas', label: 'Metas', title: ['Metas', 'e', '*estratégias'], kicker: 'Direção', mod: metas, group: 'Gerir', noPeriod: true },
-  { id: 'relatorios', label: 'Relatórios', title: ['*Relatórios', 'gerenciais'], kicker: 'Prestação de contas', mod: relatorios, group: 'Gerir' },
+  { id: 'pauta', label: 'Pauta Viral', title: ['Pauta', '*Viral'], kicker: 'Criação de conteúdo', mod: pauta, group: 'Conteúdo', noPeriod: true },
+  { id: 'calendario', label: 'Calendário', title: ['*Calendário', 'editorial'], kicker: 'Planejamento', mod: calendario, group: 'Conteúdo', noPeriod: true },
+  { id: 'campanhas', label: 'Campanhas', title: ['Planejar', 'campanha'], kicker: 'Do quiz à matrícula', mod: campanhas, group: 'Conteúdo', noPeriod: true, oculto: true },
+  { id: 'meta', label: 'Meta Ads', title: ['Meta', '*Ads'], kicker: 'Mídia paga', mod: meta, group: 'Conteúdo', oculto: true },
+  { id: 'painel', label: 'Números', title: ['Visão', '*geral'], kicker: 'Do anúncio à matrícula', mod: painel, group: 'Gerir', oculto: true },
+  { id: 'metas', label: 'Metas', title: ['Metas', 'e', '*estratégias'], kicker: 'Direção', mod: metas, group: 'Gerir', noPeriod: true, oculto: true },
+  { id: 'relatorios', label: 'Relatórios', title: ['*Relatórios', 'gerenciais'], kicker: 'Prestação de contas', mod: relatorios, group: 'Gerir', oculto: true },
   { id: 'time', label: 'Time', title: ['Seu', '*time'], kicker: 'Quem faz acontecer', mod: time, group: 'Equipe', noPeriod: true },
   { id: 'arsenal', label: 'Meu Arsenal', title: ['Meu', '*Arsenal'], kicker: 'Patente, conquistas e títulos', mod: arsenal, group: 'Equipe', noPeriod: true },
   { id: 'chat', label: 'Chat', title: ['Chat do', '*time'], kicker: 'Conversa da equipe', mod: chat, group: 'Equipe', noPeriod: true },
   { id: 'config', label: 'Configurações', title: ['*Configurações'], kicker: 'Sistema', mod: config, group: 'Sistema', noPeriod: true },
 ];
 // Grupos que cada perfil vê abertos; os outros ficam em "Mais áreas" (continua tudo acessível).
-const FOCO = { sales: ['Equipe'], support: ['Equipe'], social: ['Divulgar', 'Equipe'], client: ['Gerir', 'Divulgar'] };
+const FOCO = { sales: ['Equipe'], support: ['Equipe'], social: ['Conteúdo', 'Equipe'], client: ['Conteúdo'] };
 let VIEWS = ALL_VIEWS;
 
 // Título com as palavras dentro de máscaras; a palavra com * vira serifada itálica em degradê.
@@ -201,7 +201,7 @@ function navHTML() {
     + (mais.length ? `<details class="nav-mais"><summary>Mais áreas</summary>${mais.map(grupo).join('')}</details>` : '')
     + (abertos.includes('Sistema') ? grupo('Sistema') : '');
   const porPapel = { social: ['placar', 'pauta', 'calendario', 'chat'], sales: ['placar', 'time', 'chat', 'arsenal'], support: ['placar', 'time', 'chat', 'arsenal'] };
-  const atalhos = (porPapel[auth.member?.role] || ['placar', 'calendario', 'time', 'metas']).filter((id) => VIEWS.some((v) => v.id === id)).slice(0, 4);
+  const atalhos = (porPapel[auth.member?.role] || ['placar', 'time', 'calendario', 'chat']).filter((id) => VIEWS.some((v) => v.id === id)).slice(0, 4);
   const nomeCurto = (id) => ({ placar: 'Placar', time: 'Time', metas: 'Metas', arsenal: 'Arsenal', hoje: 'Hoje', conversas: 'Conversas', funil: 'Funil', matriculas: 'Matrículas', painel: 'Números', pauta: 'Pauta', calendario: 'Agenda', chat: 'Chat' }[id] || id);
   $('#bottom-nav').innerHTML = atalhos.map((id) => `<a href="#${id}" data-view="${id}">${ICON[id] || ICON.painel}<span>${nomeCurto(id)}</span></a>`).join('') + `<button type="button" id="bn-menu">${ICON.menu}<span>Menu</span></button>`;
   $('#bn-menu').addEventListener('click', () => $('#app').classList.toggle('nav-open'));
