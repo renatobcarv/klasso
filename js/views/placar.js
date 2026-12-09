@@ -111,6 +111,8 @@ export function metasTime() {
   const dia0 = { matriculas: soma('matriculas'), ligacoes: soma('ligacoes'), faturamento: m.faturamento };
   const dia = { ...dia0, ...(s.metasTime?.dia || {}) };
   const semana = { matriculas: dia.matriculas * 5, ligacoes: dia.ligacoes * 5, faturamento: dia.faturamento * 5, ...(s.metasTime?.semana || {}) };
+  // Meta do dia nunca maior que a da semana: se vier assim (erro de digitação), vale semana ÷ 5.
+  ['matriculas', 'ligacoes', 'faturamento'].forEach((k) => { if (semana[k] && (!dia[k] || dia[k] > semana[k])) dia[k] = Math.ceil(semana[k] / 5); });
   return { dia, semana, pessoas: n };
 }
 // Tipos de curso: cada um tem a sua meta (rápido vende muito e barato; técnico vende pouco e vale o ano).
@@ -471,6 +473,9 @@ function metasDialog(ctx) {
     onSave: (d) => {
       const n = (v) => Math.max(0, Number(v) || 0);
       const pick = (pre) => ({ matriculas: n(d[pre + 'matriculas']), ligacoes: n(d[pre + 'ligacoes']), faturamento: n(d[pre + 'faturamento']) });
+      const dd = pick('d_'), ss = pick('s_');
+      const errado = ['matriculas', 'ligacoes', 'faturamento'].find((k) => ss[k] && dd[k] > ss[k]);
+      if (errado) { toast(`A meta do dia (${errado === 'faturamento' ? 'faturamento' : errado}) está maior que a da semana. Confira os números.`, 'bad'); return false; }
       const metasDia = { ligacoes: n(d.ligacoes), atendidas: n(d.atendidas), atencao: n(d.atencao), matriculas: n(d.matriculas), posts: n(d.posts), faturamento: n(d.d_faturamento) };
       store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
       toast('Metas salvas.'); ctx.refresh();

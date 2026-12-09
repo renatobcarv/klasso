@@ -2549,3 +2549,4 @@ body { background: #000 radial-gradient(rgb(255 255 255 / .045) 1px, transparent
 .pl-taxa b { color: #fff; }
 .trial-bar, .banner { background: var(--card) !important; border: 1px solid rgb(255 255 255 / .07) !important; }
 .hud-main .pl-interno .pl-cont, .hud-main section:has(> .pl-cont) .pl-cont { max-width: 380px; }
+.hud-meta-h .hud-ring > b { display: grid !important; place-items: center; position: absolute; inset: 0; font-size: 14px; }
