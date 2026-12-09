@@ -2358,3 +2358,5 @@ dialog.wa-qr-dlg { width: min(400px, calc(100vw - 32px)); padding: var(--space-6
 .pl-card-dia .pl-selos { justify-content: center; }
 @media (max-width: 520px) { .pl-pd-pos, .pl-pd-n { font-size: 22px; } .pl-pd b { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .pl-deg i, .pl-num output, .pl-selo, .pl-pd, .pl-reta, .pl-cont.bateu { animation: none !important; } }
+.pl-mp input { width: 90px; padding: 8px; border-radius: 10px; border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .04); color: inherit; font: inherit; }
+.pl-mp td:first-child { font-weight: 600; white-space: nowrap; }

@@ -26,6 +26,12 @@ const gestor = () => isFull(papel());
 const escolaConta = () => !papel() || papel() === 'owner';
 const veConteudo = () => gestor() || papel() === 'social';
 export function metas() { return { ...METAS_PADRAO, ...(store.settings().metasDia || {}) }; }
+/** Meta de uma pessoa: a dela, se a coordenação definiu; senão a padrão do time. */
+export function metasDe(pid) {
+  const p = (store.settings().metasPessoa || {})[pid] || {};
+  const out = metas(); ['ligacoes', 'atendidas', 'atencao', 'matriculas'].forEach((k) => { if (p[k] != null && p[k] !== '') out[k] = Number(p[k]); });
+  return out;
+}
 function euId() { return auth.user?.id || store.eu?.id || 'local'; }
 function euNome() { return store.eu?.nome || auth.member?.nome || 'Você'; }
 const idDe = (d, pid) => d + '_' + pid;
@@ -82,6 +88,7 @@ function contador(k, rot, sub, v, meta, editavel, checkin) {
 
 function minhaArea(d, m) {
   const r = meu(d);
+  m = metasDe(euId());
   const ed = d === today();
   const mats = r.matriculas || [];
   const seq = sequencia(euId(), m.ligacoes, d);
@@ -124,7 +131,7 @@ function placar(d, m) {
   rs.sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0));
   const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
   const pod = rs.slice(0, 3); const resto = rs.slice(3);
-  const linhaP = (r, pos) => { const seq = sequencia(r.pessoaId, m.ligacoes, d); const sel = selosDe(r, rs, m.ligacoes);
+  const linhaP = (r, pos) => { const mp = metasDe(r.pessoaId); const seq = sequencia(r.pessoaId, mp.ligacoes, d); const sel = selosDe(r, rs, mp.ligacoes);
     return `<div class="pl-pd p${pos}${r.pessoaId === euId() ? ' eu' : ''}"><span class="pl-pd-pos">${['🥇', '🥈', '🥉'][pos - 1]}</span><b>${esc(r.pessoa || '—')}</b>
       <span class="pl-pd-n">${num(nMat(r))}<small> matr.</small></span><small>${num(r.ligacoes || 0)} lig · ${num(r.atencao || 0)} atenção</small>
       <span class="pl-pd-x">${seq.dias ? `🔥${seq.dias}` : ''} ${sel.map((id) => SELOS[id].icone).join('')}</span><div class="pl-pd-step"></div></div>`; };
@@ -146,7 +153,9 @@ function totais(d) {
 
 export function metasTime() {
   const m = metas(); const s = store.settings(); const n = Math.max(1, Number(s.pessoasTime) || 5);
-  const dia0 = { matriculas: m.matriculas * n, ligacoes: m.ligacoes * n, faturamento: m.faturamento };
+  const mp = s.metasPessoa || {}; const ids = Object.keys(mp); const resto = Math.max(0, n - ids.length);
+  const soma = (k) => ids.reduce((a, id) => a + metasDe(id)[k], 0) + m[k] * resto;
+  const dia0 = { matriculas: soma('matriculas'), ligacoes: soma('ligacoes'), faturamento: m.faturamento };
   const dia = { ...dia0, ...(s.metasTime?.dia || {}) };
   const semana = { matriculas: dia.matriculas * 5, ligacoes: dia.ligacoes * 5, faturamento: dia.faturamento * 5, ...(s.metasTime?.semana || {}) };
   return { dia, semana, pessoas: n };
@@ -179,7 +188,7 @@ function hero(d) {
         <b>${d === t ? 'Hoje' : esc(fmtDow(d))}, ${esc(fmtDateLong(d))}</b>
         <button class="btn sm ghost" data-dia="1" aria-label="Próximo dia"${d >= t ? ' disabled' : ''}>›</button>
         ${d !== t ? '<button class="btn sm" data-dia="0">Hoje</button>' : ''}</div>
-      ${gestor() ? `<div class="pl-hero-acts"><button class="btn sm" data-act="resumo">Resumo do dia</button><button class="btn sm primary" data-act="metas">Editar metas</button></div>` : ''}
+      ${gestor() ? `<div class="pl-hero-acts"><button class="btn sm" data-act="resumo">Resumo do dia</button><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm primary" data-act="metas">Editar metas</button></div>` : ''}
     </div>
     ${(() => { const r = somaPeriodo(ws, addDays(ws, 6)); const f = Math.max(0, (mt.semana.matriculas || 0) - r.matriculas); return mt.semana.matriculas ? `<p class="pl-coletivo">${f ? `O time está a <b>${num(f)} matrícula${f > 1 ? 's' : ''}</b> da meta da semana. Cada ligação empurra essa barra.` : '<b>Meta da semana batida pelo time!</b> 🏆'}</p>` : ''; })()}
     <div class="pl-metas">${metaCard('Meta do dia', 'time inteiro', somaPeriodo(d, d), mt.dia)}${metaCard('Meta da semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, somaPeriodo(ws, addDays(ws, 6)), mt.semana)}</div>
@@ -279,7 +288,8 @@ export function resumoTexto(d) {
   const m = metas(); const rs = doDia(d).sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0));
   const t = totais(d); const posts = postsDia(d)?.feitos || 0;
   const ok = (v, meta) => (meta ? (v >= meta ? ' ✅' : ` (meta ${meta})`) : '');
-  const linhas = rs.map((r, i) => `${i + 1}. ${r.pessoa}: ${r.ligacoes || 0} lig · ${r.atendidas || 0} atend · ${r.atencao || 0} atenção · ${nMat(r)} matr.${ok(r.ligacoes || 0, m.ligacoes)}`);
+  void m;
+  const linhas = rs.map((r, i) => `${i + 1}. ${r.pessoa}: ${r.ligacoes || 0} lig · ${r.atendidas || 0} atend · ${r.atencao || 0} atenção · ${nMat(r)} matr.${ok(r.ligacoes || 0, metasDe(r.pessoaId).ligacoes)}`);
   return [
     `📊 Resumo do dia ${fmtDateLong(d)}`,
     '',
@@ -305,7 +315,7 @@ function resumoDialog() {
 }
 
 function meuDiaDialog() {
-  const d = today(); const r = meu(d); const m = metas(); const seq = sequencia(euId(), m.ligacoes, d); const sel = selosDe(r, doDia(d), m.ligacoes);
+  const d = today(); const r = meu(d); const m = metasDe(euId()); const seq = sequencia(euId(), m.ligacoes, d); const sel = selosDe(r, doDia(d), m.ligacoes);
   const pos = doDia(d).filter((x) => x.ligacoes || nMat(x)).sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0)).findIndex((x) => x.pessoaId === euId()) + 1;
   const on = ontem(euId(), d);
   const txt = [`🏁 Meu dia ${fmtDate(d)} — ${euNome()}`, `📞 ${r.ligacoes || 0} ligações · ✅ ${r.atendidas || 0} atenderam · 👂 ${r.atencao || 0} deram atenção · 🎓 ${nMat(r)} matrícula(s)`,
@@ -318,6 +328,33 @@ function meuDiaDialog() {
       ${sel.length ? `<div class="pl-selos">${sel.map(seloHTML).join('')}</div>` : '<p class="muted">Amanhã tem selo esperando por você.</p>'}</div>`,
     saveLabel: 'Compartilhar no WhatsApp',
     onSave: () => { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener'); },
+  });
+}
+
+// Metas por pessoa: lista quem é do time (login) e quem já lançou no placar.
+async function pessoasDoTime() {
+  const map = new Map();
+  store.all(COLL).filter((r) => r.pessoaId && r.pessoaId !== 'local' && r.tipo !== 'posts').forEach((r) => map.set(r.pessoaId, r.pessoa || '—'));
+  if (store.mode === 'supabase' && auth.client && auth.org) {
+    try { const { data } = await auth.client.from('members').select('user_id, nome, email, role').eq('org_id', auth.org.id);
+      (data || []).filter((x) => x.role !== 'owner').forEach((x) => map.set(x.user_id, x.nome || x.email || map.get(x.user_id) || '—')); } catch { /* sem acesso à lista */ }
+  }
+  return [...map.entries()].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome));
+}
+async function metasPessoaDialog(ctx) {
+  const ps = await pessoasDoTime(); const m = metas(); const mp = store.settings().metasPessoa || {};
+  const cel = (p, k) => `<td><input type="number" min="0" inputmode="numeric" data-p="${esc(p.id)}" data-k="${k}" value="${mp[p.id]?.[k] ?? ''}" placeholder="${m[k]}" aria-label="${k} de ${esc(p.nome)}"></td>`;
+  openDialog({
+    title: 'Metas por pessoa', wide: true, saveLabel: 'Salvar metas',
+    html: ps.length ? `<p class="hint">Em branco = meta padrão do time (o número cinza). Ex.: quem faz 100 ligações por dia recebe 100.</p>
+      <div class="table-wrap"><table class="tbl pl-mp"><thead><tr><th>Pessoa</th><th>Ligações</th><th>Atenderam</th><th>Atenção</th><th>Matrículas</th></tr></thead>
+      <tbody>${ps.map((p) => `<tr><td>${esc(p.nome)}</td>${['ligacoes', 'atendidas', 'atencao', 'matriculas'].map((k) => cel(p, k)).join('')}</tr>`).join('')}</tbody></table></div>`
+      : '<p>Ninguém do time apareceu ainda. Convide as pessoas na aba Time; assim que entrarem, aparecem aqui.</p>',
+    onSave: (_d, form) => {
+      const out = {};
+      form.querySelectorAll('input[data-p]').forEach((i) => { if (i.value === '') return; const v = Math.max(0, Number(i.value) || 0); (out[i.dataset.p] = out[i.dataset.p] || {})[i.dataset.k] = v; });
+      store.put('settings', { ...store.settings(), id: 'main', metasPessoa: out }); toast('Metas individuais salvas.'); ctx.refresh();
+    },
   });
 }
 
@@ -362,7 +399,7 @@ export function mount(root, ctx) {
     const ds = b.dataset;
     if (ds.dia != null) { const n = Number(ds.dia); dia = n === 0 ? today() : addDays(dia, n); if (dia > today()) dia = today(); return ctx.refresh(); }
     if (ds.mais || ds.menos) {
-      const k = ds.mais || ds.menos; const r = meu(today()); const m = metas();
+      const k = ds.mais || ds.menos; const r = meu(today()); const m = metasDe(euId());
       const v = Math.max(0, (r[k] || 0) + (ds.mais ? 1 : -1));
       const agora = new Date().toISOString(); const novo = { ...r, [k]: v, checkin: r.checkin || agora };
       if (ds.mais && k === 'ligacoes') { novo.ligTs = [...(r.ligTs || []), agora].slice(-200); if (!r.primeiraEm) novo.primeiraEm = agora; if (v === m.ligacoes && !r.bateuEm) novo.bateuEm = agora; }
@@ -384,5 +421,6 @@ export function mount(root, ctx) {
     if (ds.act === 'matricula') return matriculaDialog(ctx);
     if (ds.act === 'resumo') return resumoDialog();
     if (ds.act === 'metas') return metasDialog(ctx);
+    if (ds.act === 'metaspessoa') return metasPessoaDialog(ctx);
   });
 }
