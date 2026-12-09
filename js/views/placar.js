@@ -209,7 +209,26 @@ function missoes(d, m, r) {
       </div>
     </div>
     ${on ? `<p class="pl-vs"><b>Você vs. seu último dia:</b> ${dif(r.ligacoes || 0, on.ligacoes, 'ligações')} ${dif(r.atencao || 0, on.atencao, 'atenção')} ${dif(mats.length, on.matriculas, 'matrículas')}</p>` : ''}
+    ${missoesCargo(d, m, r)}
   </section>`;
+}
+
+// Missões pelo cargo que a coordenação deu no convite: cada função tem o seu "dia bem feito".
+const CARGO = { sales: 'Vendas', support: 'Atendimento', social: 'Social', manager: 'Coordenação', admin: 'Coordenação', analyst: 'Análise', editor: 'Coordenação' };
+export function missoesDoCargo(role, r, m, d) {
+  const mats = (r.matriculas || []).length; const cedo = r.checkin && new Date(r.checkin).getHours() < 9;
+  const M = (t, feito) => ({ t, feito: !!feito });
+  const lista = {
+    sales: [M('Abrir o dia antes das 9h', cedo), M(`Fazer ${num(m.ligacoes)} ligações`, (r.ligacoes || 0) >= m.ligacoes), M(`Fechar ${num(m.matriculas || 1)} matrícula${(m.matriculas || 1) > 1 ? 's' : ''}`, mats >= (m.matriculas || 1))],
+    support: [M('Abrir o dia antes das 9h', cedo), M(`Atender ${num(m.atendidas)} contatos`, (r.atendidas || 0) >= m.atendidas), M(`Passar ${num(m.atencao)} interessados para vendas`, (r.atencao || 0) >= m.atencao)],
+    social: [M('Abrir o dia', r.checkin), M(`Publicar ${num(metas().posts)} posts`, (postsDia(d)?.feitos || 0) >= metas().posts), M(`Fazer ${num(m.ligacoes)} ligações`, (r.ligacoes || 0) >= m.ligacoes)],
+    manager: [M('Abrir o dia antes das 9h', cedo), M('Todo o time lançou o dia', d === today() && !escola(d).faltam?.length), M('Mandar o resumo do dia', r.resumoEm)],
+  };
+  return lista[role] || lista[{ admin: 'manager', editor: 'manager' }[role]] || lista.sales;
+}
+function missoesCargo(d, m, r) {
+  const role = papel() || 'sales'; const ms = missoesDoCargo(role, r, m, d); const n = ms.filter((x) => x.feito).length;
+  return `<div class="pl-cargo"><p class="hj-k">Suas missões · ${esc(CARGO[role] || 'Time')} · ${n}/${ms.length}</p><ul>${ms.map((x) => `<li class="${x.feito ? 'ok' : ''}"><i>${x.feito ? '✓' : ''}</i>${esc(x.t)}</li>`).join('')}</ul></div>`;
 }
 
 // Lateral: metas do time (dia e semana) em formato compacto + coleção de selos.
@@ -257,12 +276,16 @@ function desenhar() {
   const m = metasDe(euId()); const r = meu(dia);
   return `${hudJogador(dia, m, r, rs)}${coletivo}
     <div class="hud-grid"><div class="hud-main">${missoes(dia, m, r)}${leaderboard(dia, rs)}</div>
-    <aside class="hud-side">${metasLado(dia)}${selosLado(dia, r, m)}${gestor() ? escola(dia) : ''}${interno(dia, metas())}</aside></div>`;
+    <aside class="hud-side">${metasLado(dia)}${selosLado(dia, r, m)}${interno(dia, metas())}</aside></div>
+    ${gestor() ? `<div class="hud-escola">${escola(dia)}</div>` : ''}`;
 }
 
 // ——— ações ———
 function produtos() { return store.all('products').filter((p) => p.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome)); }
-function contratoDe(x) { return (Number(x.valorDia) || 0) + (Number(x.parcelas) || 0) * (Number(x.mensalidade) || 0); }
+function contratoDe(x) {
+  const p = x.produtoId ? store.get('products', x.produtoId) : null;
+  if (p?.blocos?.length && Number(x.parcelas) === p.parcelas) return (Number(x.valorDia) || 0) + p.blocos.reduce((a, b) => a + b.n * b.v, 0);
+  return (Number(x.valorDia) || 0) + (Number(x.parcelas) || 0) * (Number(x.mensalidade) || 0); }
 
 function matriculaDialog(ctx, idx) {
   const r = meu(today());
@@ -331,6 +354,7 @@ export function resumoTexto(d) {
 }
 
 function resumoDialog() {
+  if (!escolaConta() && dia === today()) { const r = meu(today()); if (!r.resumoEm) salvar({ ...r, resumoEm: new Date().toISOString() }); }
   const txt = resumoTexto(dia);
   const fone = String(store.settings().whatsCoordenador || '').replace(/\D/g, '');
   openDialog({

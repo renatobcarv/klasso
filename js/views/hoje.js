@@ -53,7 +53,7 @@ export function render() {
   const vis = lista.filter((r) => (q ? (r.titulo + ' ' + r.texto).toLowerCase().includes(q) : r.cat === cat));
   return topo() + `<section class="card hj-kit">
     <header class="card-head"><div><p class="hj-k">Kit de vendas</p><h2>Scripts e roteiros</h2></div>
-      ${gestor() ? `<button class="btn sm" data-act="novo">${ICON.plus} Novo roteiro</button>` : ''}</header>
+      ${gestor() ? `<div class="row-actions">${lista.some((r) => r.id.startsWith('tm-')) ? '' : '<button class="btn sm ghost" data-act="tecmais">Carregar roteiro TEC Mais</button>'}<button class="btn sm" data-act="novo">${ICON.plus} Novo roteiro</button></div>` : ''}</header>
     <input class="hj-busca" type="search" placeholder="Buscar: caro, pensar, fechamento…" value="${esc(busca)}" data-busca aria-label="Buscar roteiro">
     ${q ? '' : `<nav class="hj-cats" role="tablist">${CATS.map(([id, nome]) => `<button type="button" role="tab" data-cat="${id}" aria-selected="${id === cat}">${nome}<span>${lista.filter((r) => r.cat === id).length}</span></button>`).join('')}</nav>`}
     <div class="hj-scripts">${vis.length ? vis.map((r) => `<article class="hj-sc">
@@ -88,6 +88,7 @@ export function mount(root, ctx) {
     if (b.dataset.copiar) { const r = roteiros().find((x) => x.id === b.dataset.copiar); if (r) copyText(r.texto); return; }
     if (b.dataset.edit) return editar(roteiros().find((x) => x.id === b.dataset.edit), ctx);
     if (b.dataset.act === 'novo') return editar(null, ctx);
+    if (b.dataset.act === 'tecmais') { import('../tecmais.js').then(({ ROTEIROS_TECMAIS }) => { const ids = new Set(ROTEIROS_TECMAIS.map((r) => r.id)); salvarTodos([...ROTEIROS_TECMAIS, ...roteiros().filter((r) => !ids.has(r.id))]); toast('Roteiro de Enfermagem carregado.'); ctx.refresh(); }); return; }
   });
   const inp = root.querySelector('[data-busca]');
   inp?.addEventListener('input', () => {
