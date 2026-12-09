@@ -132,9 +132,9 @@ function blocoTipos(d) {
   const linhas = tipos().filter((t) => PERIODOS.some(([p]) => mt[p][t.id] || real[p][t.id]));
   const acao = gestor() ? '<button class="btn sm" data-act="metastipo">Editar tipos e metas</button>' : '';
   if (!linhas.length) return `<div class="pl-tipos"><p class="hj-k">Metas por tipo</p>${gestor() ? '<p class="hint">Separe metas de cursos rápidos e técnicos (dia, semana, mês e ano).</p>' : ''}${acao}</div>`;
-  const cel = (p, id) => { const v = real[p][id] || 0, m = mt[p][id]; return `<td><b>${num(v)}</b>${m ? `<small>/${num(m)}</small>${barra(v, m)}` : ''}</td>`; };
-  return `<div class="pl-tipos"><p class="hj-k">Metas por tipo</p><table class="pl-ttab"><thead><tr><th></th>${PERIODOS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead>
-    <tbody>${linhas.map((t) => `<tr><th>${esc(t.nome)}</th>${PERIODOS.map(([p]) => cel(p, t.id)).join('')}</tr>`).join('')}</tbody></table>${acao}</div>`;
+  const ps = PERIODOS.filter(([p]) => p !== 'ano' || linhas.some((t) => mt.ano[t.id]));
+  const cel = (p, n, id) => { const v = real[p][id] || 0, m = mt[p][id]; return `<div class="tp-c"><small>${n}</small><b>${num(v)}${m ? `<i>/${num(m)}</i>` : ''}</b>${m ? barra(v, m) : ''}</div>`; };
+  return `<div class="pl-tipos"><p class="hj-k">Matrículas por tipo</p>${linhas.map((t) => `<div class="tp-r"><p>${esc(t.nome)}</p><div class="tp-g" style="--n:${ps.length}">${ps.map(([p, n]) => cel(p, n, t.id)).join('')}</div></div>`).join('')}${acao}</div>`;
 }
 function metasTipoDialog(ctx) {
   const ts = tipos(); const mt = metasTipo();
@@ -271,11 +271,14 @@ function missoesCargo(d, m, r) {
 // Lateral: metas do time (dia e semana) em formato compacto + coleção de selos.
 function metasLado(d) {
   const mt = metasTime(); const ws = weekStart(d); const sem = somaPeriodo(ws, addDays(ws, 6)); const hoje = somaPeriodo(d, d);
-  const bloco = (tit, sub, real, meta) => { const p = meta.matriculas ? real.matriculas / meta.matriculas : 0; const f = Math.max(0, (meta.matriculas || 0) - real.matriculas);
-    return `<div class="hud-meta"><div class="hud-meta-h">${anelMini(p, num(real.matriculas))}<div><p class="hj-k">${tit}</p><b>${meta.matriculas ? (f ? `Faltam ${num(f)} matrícula${f > 1 ? 's' : ''}` : 'Meta batida! 🏆') : 'Defina a meta'}</b><small>${sub} · meta ${num(meta.matriculas)}</small></div></div>
-      <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small> / ${num(meta.ligacoes)}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
-      ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small> / ${meta.faturamento ? brl(meta.faturamento) : '—'}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
-  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}${blocoTipos(d)}
+  const bloco = (tit, sub, real, meta) => {
+    const m = meta.matriculas || 0; const v = real.matriculas; const f = Math.max(0, m - v);
+    const st = !m ? '<span class="mt-st">sem meta</span>' : f ? `<span class="mt-st">faltam <b>${num(f)}</b></span>` : '<span class="mt-st ok">meta batida ✓</span>';
+    return `<div class="mt-b"><div class="mt-top"><span class="mt-l">${tit} <small>${sub}</small></span>${st}</div>
+      <div class="mt-big"><b>${num(v)}</b><span>${m ? `de ${num(m)} ` : ''}matrícula${(m || v) === 1 ? '' : 's'}</span></div>${barra(v, m)}
+      <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small>${meta.ligacoes ? ' / ' + num(meta.ligacoes) : ''}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
+      ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small>${meta.faturamento ? ' / ' + brl(meta.faturamento) : ''}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
+  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', '', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}${blocoTipos(d)}
     ${gestor() && !escolaConta() ? `<div class="hud-meta-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="metas">Editar metas</button><button class="btn sm" data-act="resumo">Resumo do dia</button></div>` : ''}</section>`;
 }
 function selosLado(d, r, m) {
