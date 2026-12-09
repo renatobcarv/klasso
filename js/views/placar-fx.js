@@ -92,11 +92,11 @@ export function ontem(pid, hoje) {
 }
 
 export const SELOS = {
-  primeira: { nome: 'Primeira ligação', icone: '📞', img: 'assets/selo-primeira.png', faz: 'Abriu o dia do time' },
-  rajada: { nome: 'Rajada', icone: '⚡', img: 'assets/selo-rajada.png', faz: '10 ligações em 1 hora' },
-  virada: { nome: 'Virada', icone: '🚀', img: 'assets/selo-virada.png', faz: 'Bateu a meta depois das 16h' },
-  fechador: { nome: 'Fechador', icone: '🎓', img: 'assets/selo-fechador.png', faz: 'Matriculou hoje' },
-  meta: { nome: 'Meta batida', icone: '🎯', img: 'assets/selo-meta.png', faz: 'Bateu a meta de ligações' },
+  primeira: { nome: 'Primeira ligação', icone: '📞', img: 'assets/selos/selo-primeira.png', faz: 'Abriu o dia do time' },
+  rajada: { nome: 'Rajada', icone: '⚡', img: 'assets/selos/selo-rajada.png', faz: '10 ligações em 1 hora' },
+  virada: { nome: 'Virada', icone: '🚀', img: 'assets/selos/selo-virada.png', faz: 'Bateu a meta depois das 16h' },
+  fechador: { nome: 'Fechador', icone: '🎓', img: 'assets/selos/selo-fechador.png', faz: 'Matriculou hoje' },
+  meta: { nome: 'Meta batida', icone: '🎯', img: 'assets/selos/selo-meta.png', faz: 'Bateu a meta de ligações' },
 };
 
 /** Selos conquistados por uma pessoa num dia. */
@@ -112,3 +112,9 @@ export function selosDe(r, todos, metaLig) {
   if ((r.matriculas || []).length) out.push('fechador');
   return out;
 }
+
+// Imagem com reserva: se o arquivo ainda não existe em assets/, mostra o emoji.
+export const imgOu = (src, emoji, cls = 'ast') =>
+  `<img class="${cls}" src="${src}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${emoji}'))">`;
+export const MEDALHA = (i) => imgOu(`assets/medalhas/medalha-${i + 1}.png`, ['🥇', '🥈', '🥉'][i], 'ast med');
+export const CHAMA = () => imgOu('assets/icones/chama.png', '🔥', 'ast chama');

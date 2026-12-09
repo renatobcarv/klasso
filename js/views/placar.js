@@ -7,7 +7,7 @@ import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div
 import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
-import { confete, tocar, vibrar, faisca, sequencia, ontem, selosDe, SELOS, somLigado, alternarSom } from './placar-fx.js';
+import { confete, tocar, vibrar, faisca, sequencia, ontem, selosDe, SELOS, somLigado, alternarSom, MEDALHA, CHAMA } from './placar-fx.js';
 
 const COLL = 'placar';
 export const METAS_PADRAO = { ligacoes: 30, atendidas: 15, atencao: 5, matriculas: 1, posts: 2, faturamento: 0 };
@@ -18,7 +18,8 @@ const ETAPAS = [
 ];
 
 let dia = null; // dia em exibição (a coordenação pode voltar no tempo)
-let ultimo = null; // último contador tocado, para animar só ele
+let ultimo = null; // último contador tocado, para animar só ele (vale para um desenho só)
+let ultToque = 0;
 
 const papel = () => auth.member?.role || null;
 const gestor = () => isFull(papel());
@@ -111,6 +112,22 @@ export function metasTime() {
   const semana = { matriculas: dia.matriculas * 5, ligacoes: dia.ligacoes * 5, faturamento: dia.faturamento * 5, ...(s.metasTime?.semana || {}) };
   return { dia, semana, pessoas: n };
 }
+// Tipos de curso: cada um tem a sua meta (rápido vende muito e barato; técnico vende pouco e vale o ano).
+export const TIPOS = [['rapido', 'Cursos rápidos'], ['tecnico', 'Cursos técnicos'], ['outro', 'Outros']];
+const tipoProduto = (p) => p?.tipo || (p ? ((Number(p.parcelas) || 0) >= 12 ? 'tecnico' : 'rapido') : 'rapido');
+export const tipoDe = (x) => x.tipo || tipoProduto(x.produtoId ? store.get('products', x.produtoId) : null) || (((x.parcelas || 0) >= 12) ? 'tecnico' : 'rapido');
+function metasTipo() { const t = store.settings().metasTipo || {}; return { dia: t.dia || {}, semana: t.semana || {} }; }
+function porTipo(a, b) {
+  const out = { rapido: 0, tecnico: 0, outro: 0 };
+  store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b).forEach((r) => (r.matriculas || []).forEach((x) => { out[tipoDe(x)] = (out[tipoDe(x)] || 0) + 1; }));
+  return out;
+}
+function blocoTipos(d) {
+  const mt = metasTipo(); const ws = weekStart(d); const h = porTipo(d, d); const w = porTipo(ws, addDays(ws, 6));
+  const linhas = TIPOS.filter(([k]) => mt.dia[k] || mt.semana[k] || h[k] || w[k]);
+  if (!linhas.length) return gestor() ? '<p class="hint">Defina metas separadas para cursos rápidos e técnicos em <b>Editar metas</b>.</p>' : '';
+  return `<div class="pl-tipos"><p class="hj-k">Por tipo de curso</p>${linhas.map(([k, nome]) => `<div class="pl-ml"><span>${nome}</span><b>${num(w[k])}<small> / ${mt.semana[k] ? num(mt.semana[k]) : '—'} na semana · hoje ${num(h[k])}${mt.dia[k] ? '/' + num(mt.dia[k]) : ''}</small></b>${barra(w[k], mt.semana[k])}</div>`).join('')}</div>`;
+}
 function somaPeriodo(a, b) {
   const rs = store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b);
   return { matriculas: sum(rs, nMat), ligacoes: sum(rs, (r) => r.ligacoes), faturamento: sum(rs, fatDia) };
@@ -170,7 +187,7 @@ function hudJogador(d, m, r, rs) {
   const stat = (v, l) => `<div class="hud-stat"><b>${v}</b><small>${l}</small></div>`;
   return `<section class="hud-top">
     <div class="hud-id"><span class="hud-av">${esc(inic(euNome()))}</span><div><p class="hj-k">Seu dia</p><h2>${esc(euNome())}</h2>${navDia(d)}</div></div>
-    <div class="hud-stats">${anelMini(p, Math.round(p * 100) + '%')}${stat(pos ? pos + 'º' : '—', `de ${rs.length || 1} no placar`)}${stat('🔥 ' + seq.dias, seq.dias === 1 ? 'dia seguido' : 'dias seguidos')}${stat(nSel + '/5', 'selos hoje')}</div>
+    <div class="hud-stats">${anelMini(p, Math.round(p * 100) + '%')}${stat(pos ? pos + 'º' : '—', `de ${rs.length || 1} no placar`)}${stat(CHAMA() + ' ' + seq.dias, seq.dias === 1 ? 'dia seguido' : 'dias seguidos')}${stat(nSel + '/5', 'selos hoje')}</div>
     <div class="hud-acts"><button class="btn sm ghost" data-act="som" aria-pressed="${somLigado()}" title="Som">${somLigado() ? '🔊' : '🔇'}</button>${ed ? `<button class="btn sm" data-act="meudia">Meu dia</button><button class="btn primary" data-act="matricula">${ICON.plus} Registrar matrícula</button>` : ''}</div>
   </section>`;
 }
@@ -192,7 +209,26 @@ function missoes(d, m, r) {
       </div>
     </div>
     ${on ? `<p class="pl-vs"><b>Você vs. seu último dia:</b> ${dif(r.ligacoes || 0, on.ligacoes, 'ligações')} ${dif(r.atencao || 0, on.atencao, 'atenção')} ${dif(mats.length, on.matriculas, 'matrículas')}</p>` : ''}
+    ${missoesCargo(d, m, r)}
   </section>`;
+}
+
+// Missões pelo cargo que a coordenação deu no convite: cada função tem o seu "dia bem feito".
+const CARGO = { sales: 'Vendas', support: 'Atendimento', social: 'Social', manager: 'Coordenação', admin: 'Coordenação', analyst: 'Análise', editor: 'Coordenação' };
+export function missoesDoCargo(role, r, m, d) {
+  const mats = (r.matriculas || []).length; const cedo = r.checkin && new Date(r.checkin).getHours() < 9;
+  const M = (t, feito) => ({ t, feito: !!feito });
+  const lista = {
+    sales: [M('Abrir o dia antes das 9h', cedo), M(`Fazer ${num(m.ligacoes)} ligações`, (r.ligacoes || 0) >= m.ligacoes), M(`Fechar ${num(m.matriculas || 1)} matrícula${(m.matriculas || 1) > 1 ? 's' : ''}`, mats >= (m.matriculas || 1))],
+    support: [M('Abrir o dia antes das 9h', cedo), M(`Atender ${num(m.atendidas)} contatos`, (r.atendidas || 0) >= m.atendidas), M(`Passar ${num(m.atencao)} interessados para vendas`, (r.atencao || 0) >= m.atencao)],
+    social: [M('Abrir o dia', r.checkin), M(`Publicar ${num(metas().posts)} posts`, (postsDia(d)?.feitos || 0) >= metas().posts), M(`Fazer ${num(m.ligacoes)} ligações`, (r.ligacoes || 0) >= m.ligacoes)],
+    manager: [M('Abrir o dia antes das 9h', cedo), M('Todo o time lançou o dia', d === today() && !escola(d).faltam?.length), M('Mandar o resumo do dia', r.resumoEm)],
+  };
+  return lista[role] || lista[{ admin: 'manager', editor: 'manager' }[role]] || lista.sales;
+}
+function missoesCargo(d, m, r) {
+  const role = papel() || 'sales'; const ms = missoesDoCargo(role, r, m, d); const n = ms.filter((x) => x.feito).length;
+  return `<div class="pl-cargo"><p class="hj-k">Suas missões · ${esc(CARGO[role] || 'Time')} · ${n}/${ms.length}</p><ul>${ms.map((x) => `<li class="${x.feito ? 'ok' : ''}"><i>${x.feito ? '✓' : ''}</i>${esc(x.t)}</li>`).join('')}</ul></div>`;
 }
 
 // Lateral: metas do time (dia e semana) em formato compacto + coleção de selos.
@@ -202,7 +238,7 @@ function metasLado(d) {
     return `<div class="hud-meta"><div class="hud-meta-h">${anelMini(p, num(real.matriculas))}<div><p class="hj-k">${tit}</p><b>${meta.matriculas ? (f ? `Faltam ${num(f)} matrícula${f > 1 ? 's' : ''}` : 'Meta batida! 🏆') : 'Defina a meta'}</b><small>${sub} · meta ${num(meta.matriculas)}</small></div></div>
       <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small> / ${num(meta.ligacoes)}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
       ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small> / ${meta.faturamento ? brl(meta.faturamento) : '—'}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
-  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}
+  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}${blocoTipos(d)}
     ${gestor() ? `<div class="hud-meta-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="metas">Editar metas</button><button class="btn sm" data-act="resumo">Resumo do dia</button></div>` : ''}</section>`;
 }
 function selosLado(d, r, m) {
@@ -216,8 +252,8 @@ function leaderboard(d, rs) {
   return `<section class="card hud-lb"><header class="hud-h"><div><p class="hj-k">Placar do dia</p><h3>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h3></div></header>
     ${rs.length ? `<div class="lb-head"><span>#</span><span>Pessoa</span><span>Progresso do dia</span><span>Lig.</span><span>Atenção</span><span>Matr.</span></div><ol class="lb">${rs.map((r, i) => {
       const mp = metasDe(r.pessoaId); const p = progressoDia(r, mp); const seq = sequencia(r.pessoaId, mp.ligacoes, d); const sel = selosDe(r, rs, mp.ligacoes); const on = ontem(r.pessoaId, d); const x = on ? (r.ligacoes || 0) - on.ligacoes : null;
-      return `<li class="${r.pessoaId === euId() ? 'eu' : ''}${i < 3 ? ' top t' + (i + 1) : ''}"><span class="lb-pos">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
-        <span class="lb-who"><span class="hud-av sm">${esc(inic(r.pessoa))}</span><span><b>${esc(r.pessoa || '—')}</b><small>${seq.dias ? `🔥${seq.dias} ` : ''}${sel.map((id) => SELOS[id].icone).join('')}${i >= 3 && x !== null && x > 0 ? ` <em>▲ +${x} que no último dia</em>` : ''}</small></span></span>
+      return `<li class="${r.pessoaId === euId() ? 'eu' : ''}${i < 3 ? ' top t' + (i + 1) : ''}"><span class="lb-pos">${i < 3 ? MEDALHA(i) : i + 1}</span>
+        <span class="lb-who"><span class="hud-av sm">${esc(inic(r.pessoa))}</span><span><b>${esc(r.pessoa || '—')}</b><small>${seq.dias ? `${CHAMA()}${seq.dias} ` : ''}${sel.map((id) => SELOS[id].icone).join('')}${i >= 3 && x !== null && x > 0 ? ` <em>▲ +${x} que no último dia</em>` : ''}</small></span></span>
         <span class="lb-bar"><span class="pl-bar${p >= 1 ? ' ok' : ''}"><span style="width:${Math.round(Math.min(1, p) * 100)}%"></span></span><small>${Math.round(p * 100)}%</small></span>
         <span class="lb-n">${num(r.ligacoes || 0)}</span><span class="lb-n">${num(r.atencao || 0)}</span><span class="lb-n big">${num(nMat(r))}</span></li>`; }).join('')}</ol>` : '<p class="muted">Ninguém lançou números neste dia.</p>'}
   </section>`;
@@ -228,7 +264,8 @@ function rankingDe(d) {
   return rs.sort(ordem);
 }
 
-export function render() {
+export function render() { try { return desenhar(); } finally { ultimo = null; } }
+function desenhar() {
   if (!dia) dia = today();
   const rs = rankingDe(dia);
   const coletivo = (() => { const mt = metasTime(); const ws = weekStart(dia); const r = somaPeriodo(ws, addDays(ws, 6)); const f = Math.max(0, (mt.semana.matriculas || 0) - r.matriculas); return mt.semana.matriculas ? `<p class="pl-coletivo">${f ? `O time está a <b>${num(f)} matrícula${f > 1 ? 's' : ''}</b> da meta da semana. Cada ligação empurra essa barra.` : '<b>Meta da semana batida pelo time!</b> 🏆'}</p>` : ''; })();
@@ -239,12 +276,16 @@ export function render() {
   const m = metasDe(euId()); const r = meu(dia);
   return `${hudJogador(dia, m, r, rs)}${coletivo}
     <div class="hud-grid"><div class="hud-main">${missoes(dia, m, r)}${leaderboard(dia, rs)}</div>
-    <aside class="hud-side">${metasLado(dia)}${selosLado(dia, r, m)}${gestor() ? escola(dia) : ''}${interno(dia, metas())}</aside></div>`;
+    <aside class="hud-side">${metasLado(dia)}${selosLado(dia, r, m)}${interno(dia, metas())}</aside></div>
+    ${gestor() ? `<div class="hud-escola">${escola(dia)}</div>` : ''}`;
 }
 
 // ——— ações ———
 function produtos() { return store.all('products').filter((p) => p.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome)); }
-function contratoDe(x) { return (Number(x.valorDia) || 0) + (Number(x.parcelas) || 0) * (Number(x.mensalidade) || 0); }
+function contratoDe(x) {
+  const p = x.produtoId ? store.get('products', x.produtoId) : null;
+  if (p?.blocos?.length && Number(x.parcelas) === p.parcelas) return (Number(x.valorDia) || 0) + p.blocos.reduce((a, b) => a + b.n * b.v, 0);
+  return (Number(x.valorDia) || 0) + (Number(x.parcelas) || 0) * (Number(x.mensalidade) || 0); }
 
 function matriculaDialog(ctx, idx) {
   const r = meu(today());
@@ -254,6 +295,7 @@ function matriculaDialog(ctx, idx) {
     title: atual ? 'Ajustar matrícula' : 'Registrar matrícula',
     fields: [
       { name: 'produtoId', label: 'Curso / plano', type: 'select', options: [['', ps.length ? 'Escolha o curso' : 'Curso rápido (sem cadastro)'], ...ps.map((p) => [p.id, p.nome + (p.parcelas ? ` · ${p.parcelas}x` : '')])], value: atual?.produtoId || '', full: true },
+      { name: 'tipo', label: 'Tipo de curso', type: 'select', options: TIPOS, value: atual ? tipoDe(atual) : tipoProduto(null), full: true },
       { name: 'valorDia', label: 'Valor pago hoje (R$)', type: 'number', value: atual?.valorDia, hint: 'Entrada, taxa de matrícula ou valor à vista.' },
       { name: 'parcelas', label: 'Parcelas', type: 'number', value: atual?.parcelas },
       { name: 'mensalidade', label: 'Valor da parcela (R$)', type: 'number', value: atual?.mensalidade },
@@ -263,13 +305,13 @@ function matriculaDialog(ctx, idx) {
       form.querySelector('[name=produtoId]').addEventListener('change', (e) => {
         const p = store.get('products', e.target.value); if (!p) return;
         const set = (n, v) => { if (v != null && v !== '') form.querySelector(`[name=${n}]`).value = v; };
-        set('valorDia', p.taxaMatricula ?? p.valor); set('parcelas', p.parcelas); set('mensalidade', p.mensalidade);
+        set('valorDia', p.taxaMatricula ?? p.valor); set('tipo', tipoProduto(p)); set('parcelas', p.parcelas); set('mensalidade', p.mensalidade);
       });
     },
     onSave: (d) => {
       if ([d.valorDia, d.parcelas, d.mensalidade].some((v) => (v ?? 0) < 0)) { toast('Valores não podem ser negativos.', 'bad'); return false; }
       const p = store.get('products', d.produtoId);
-      const x = { produtoId: d.produtoId || '', produto: p?.nome || 'Curso rápido', valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
+      const x = { produtoId: d.produtoId || '', produto: p?.nome || ({ rapido: 'Curso rápido', tecnico: 'Curso técnico', outro: 'Outro' }[d.tipo] || 'Curso rápido'), tipo: d.tipo || 'rapido', valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
       x.contrato = contratoDe(x);
       const mats = [...(r.matriculas || [])];
       if (atual) mats[idx] = x; else mats.push(x);
@@ -312,6 +354,7 @@ export function resumoTexto(d) {
 }
 
 function resumoDialog() {
+  if (!escolaConta() && dia === today()) { const r = meu(today()); if (!r.resumoEm) salvar({ ...r, resumoEm: new Date().toISOString() }); }
   const txt = resumoTexto(dia);
   const fone = String(store.settings().whatsCoordenador || '').replace(/\D/g, '');
   openDialog({
@@ -380,6 +423,11 @@ function metasDialog(ctx) {
       { name: 's_matriculas', label: 'Matrículas', type: 'number', value: mt.semana.matriculas },
       { name: 's_ligacoes', label: 'Ligações', type: 'number', value: mt.semana.ligacoes },
       { name: 's_faturamento', label: 'Faturamento (R$)', type: 'number', value: mt.semana.faturamento },
+      { type: 'section', label: 'Matrículas por tipo de curso (time inteiro)' },
+      ...TIPOS.flatMap(([k, nome]) => [
+        { name: 'td_' + k, label: nome + ' · dia', type: 'number', value: metasTipo().dia[k] },
+        { name: 'ts_' + k, label: nome + ' · semana', type: 'number', value: metasTipo().semana[k] },
+      ]),
       { type: 'section', label: 'Meta de cada pessoa, por dia' },
       { name: 'ligacoes', label: 'Ligações', type: 'number', value: m.ligacoes },
       { name: 'atendidas', label: 'Atenderam', type: 'number', value: m.atendidas },
@@ -394,7 +442,7 @@ function metasDialog(ctx) {
       const n = (v) => Math.max(0, Number(v) || 0);
       const pick = (pre) => ({ matriculas: n(d[pre + 'matriculas']), ligacoes: n(d[pre + 'ligacoes']), faturamento: n(d[pre + 'faturamento']) });
       const metasDia = { ligacoes: n(d.ligacoes), atendidas: n(d.atendidas), atencao: n(d.atencao), matriculas: n(d.matriculas), posts: n(d.posts), faturamento: n(d.d_faturamento) };
-      store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
+      store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, metasTipo: { dia: Object.fromEntries(TIPOS.map(([k]) => [k, n(d['td_' + k])])), semana: Object.fromEntries(TIPOS.map(([k]) => [k, n(d['ts_' + k])])) }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
       toast('Metas salvas.'); ctx.refresh();
     },
   });
@@ -412,7 +460,9 @@ export function mount(root, ctx) {
       const v = Math.max(0, (r[k] || 0) + (ds.mais ? 1 : -1));
       const agora = new Date().toISOString(); const novo = { ...r, [k]: v, checkin: r.checkin || agora };
       if (ds.mais && k === 'ligacoes') { novo.ligTs = [...(r.ligTs || []), agora].slice(-200); if (!r.primeiraEm) novo.primeiraEm = agora; if (v === m.ligacoes && !r.bateuEm) novo.bateuEm = agora; }
-      salvar(novo); ultimo = { k, sobe: !!ds.mais };
+      // Um clique = um desenho: marca a animação antes de salvar (salvar já redesenha a tela).
+      if (performance.now() - ultToque < 120) return; ultToque = performance.now();
+      ultimo = { k, sobe: !!ds.mais }; salvar(novo);
       if (ds.mais) {
         faisca(b); vibrar(10);
         const passo = passoDe(k, m[k]);
@@ -420,7 +470,6 @@ export function mount(root, ctx) {
         else if (m[k] && v < m[k] && v % passo === 0) { tocar('degrau'); confete(0.25); }
         else tocar('tick');
       }
-      ctx.refresh(); setTimeout(() => { ultimo = null; }, 700);
       return;
     }
     if (ds.act === 'som') { const on = alternarSom(); toast(on ? 'Som ligado.' : 'Som desligado.'); return ctx.refresh(); }

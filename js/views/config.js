@@ -61,7 +61,7 @@ export function render(ctx = {}) {
     ${courses.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Curso</th><th class="r">Preço</th><th>Situação</th><th></th></tr></thead><tbody>${courses.map((c) => `<tr><td>${esc(c.nome)}</td><td class="r">${c.preco ? brl(c.preco) : '—'}</td><td>${c.ativo === false ? 'Inativo' : 'Ativo'}</td><td class="r"><button class="btn sm" data-course="${esc(c.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-sm">Cadastre os cursos que a escola vende. É o primeiro passo para medir custo por matrícula.</p>'}
   </section>
   <section class="card">
-    <header class="card-head"><div><h2>Produtos</h2><p class="muted">O que você vende. No ganho, o produto preenche curso, valor e pagamento</p></div><button class="btn sm" data-cfg="product">${ICON.plus} Novo produto</button></header>
+    <header class="card-head"><div><h2>Produtos</h2><p class="muted">O que você vende. No ganho, o produto preenche curso, valor e pagamento</p></div><div class="row-actions"><button class="btn sm ghost" data-act="tabela-tecmais">Carregar tabela TEC Mais</button><button class="btn sm" data-cfg="product">${ICON.plus} Novo produto</button></div></header>
     ${store.all('products').length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Produto</th><th>Curso</th><th class="r">Valor</th><th>Condição</th><th>Situação</th><th></th></tr></thead><tbody>${store.all('products').sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => `<tr><td>${esc(p.nome)}</td><td>${esc(p.cursoId ? courseName(p.cursoId) : '—')}</td><td class="r">${p.valor ? brl(p.valor) : '—'}</td><td>${esc([p.formaPagamento, p.parcelas ? p.parcelas + 'x' : ''].filter(Boolean).join(' · ') || '—')}</td><td>${p.ativo === false ? 'Fora de venda' : 'À venda'}</td><td class="r"><button class="btn sm" data-product="${esc(p.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-sm">Nenhum produto. Crie um por curso, com valor e condição (ex.: "Injetáveis · 6x no cartão").</p>'}
   </section>`;
 
@@ -249,6 +249,7 @@ export function mount(root, ctx) {
     const ds = b.dataset;
     if (ds.course) return courseDialog(store.get('courses', ds.course), ctx);
     if (ds.product) return productDialog(store.get('products', ds.product), ctx);
+    if (ds.act === 'tabela-tecmais') { const { PRODUTOS_TECMAIS } = await import('../tecmais.js'); PRODUTOS_TECMAIS.forEach((p) => store.put('products', { ...(store.get('products', p.id) || {}), ...p })); toast('Tabela carregada: Enfermagem e Administração, normal e especial.'); return ctx.refresh(); }
     if (ds.pipeEdit) return pipeDialog(pipelines().find((p) => p.id === ds.pipeEdit), ctx);
     if (ds.cfg === 'product') return productDialog(null, ctx);
     if (ds.cfg === 'consultor') return openDialog({ title: 'Novo consultor', saveLabel: 'Adicionar', fields: [{ name: 'nome', label: 'Nome', required: true, full: true }], onSave: (d) => { const st = store.settings(); store.put('settings', { ...st, id: 'main', consultores: [...(st.consultores || []), { nome: d.nome, ativo: true }] }); ctx.refresh(); } });
