@@ -86,35 +86,6 @@ function contador(k, rot, sub, v, meta, editavel, checkin) {
     ${degraus(k, v, meta, k === 'ligacoes' && checkin)}${retaFinal(v, meta)}</div>`;
 }
 
-function minhaArea(d, m) {
-  const r = meu(d);
-  m = metasDe(euId());
-  const ed = d === today();
-  const mats = r.matriculas || [];
-  const seq = sequencia(euId(), m.ligacoes, d);
-  const on = ontem(euId(), d);
-  const selos = selosDe(r, doDia(d), m.ligacoes);
-  const dif = (a, b, rot) => { const x = a - b; return x > 0 ? `<span class="up">▲ +${num(x)} ${rot}</span>` : x === 0 ? `<span>= ${rot} empatado</span>` : `<span class="down">faltam ${num(-x)} ${rot} para superar</span>`; };
-  return `<section class="card pl-eu">
-    <header class="card-head"><div><p class="hj-k">Seu dia${ed ? '' : ' · ' + fmtDateLong(d)}</p><h2>${esc(euNome())}${seq.dias ? ` <span class="pl-seq" title="Dias seguidos batendo a meta de ligações${seq.protegido ? ' (1 falta protegida)' : ''}">🔥 ${seq.dias} dia${seq.dias > 1 ? 's' : ''}</span>` : ''}</h2></div>
-      <div class="pl-eu-acts"><button class="btn sm ghost" data-act="som" aria-pressed="${somLigado()}" title="Som">${somLigado() ? '🔊' : '🔇'}</button>${ed ? `<button class="btn sm" data-act="meudia">Meu dia</button><button class="btn primary" data-act="matricula">${ICON.plus} Registrar matrícula</button>` : ''}</div></header>
-    ${on ? `<p class="pl-vs"><b>Você vs. seu último dia:</b> ${dif(r.ligacoes || 0, on.ligacoes, 'ligações')} ${dif(r.atencao || 0, on.atencao, 'atenção')} ${dif(mats.length, on.matriculas, 'matrículas')}</p>` : ''}
-    ${selos.length ? `<div class="pl-selos">${selos.map((id) => seloHTML(id)).join('')}</div>` : ''}
-    <div class="pl-conts">
-      ${ETAPAS.map(([k, rot, sub]) => contador(k, rot, sub, r[k] || 0, m[k], ed, !!r.checkin)).join('')}
-      <div class="pl-cont mat${mats.length >= m.matriculas && m.matriculas ? ' bateu' : ''}">
-        <div class="pl-ch"><b>Matrículas</b><small>fechadas hoje</small></div>
-        <div class="pl-num"><output>${num(mats.length)}</output></div>
-        <div class="pl-meta">${m.matriculas ? `meta ${num(m.matriculas)}${mats.length >= m.matriculas ? ' · batida' : ''}` : 'sem meta'}</div>
-        ${barra(mats.length, m.matriculas)}
-      </div>
-    </div>
-    ${mats.length ? `<ul class="pl-mats">${mats.map((x, i) => `<li><span>${esc(x.produto || 'Matrícula')}</span>${gestor() || x.valorDia ? `<small>${x.valorDia ? brl2(x.valorDia) + ' hoje' : ''}${x.parcelas ? ` · ${x.parcelas}x ${x.mensalidade ? brl2(x.mensalidade) : ''}` : ''}</small>` : ''}
-      ${ed ? `<button class="btn sm ghost" data-editar="${i}">Ajustar</button>` : ''}</li>`).join('')}</ul>` : ''}
-    <p class="pl-taxa">${taxas(r)}</p>
-  </section>`;
-}
-
 function seloHTML(id) {
   const s = SELOS[id];
   return `<span class="pl-selo" title="${esc(s.faz)}"><i><img src="${s.img}" alt="" onerror="this.replaceWith(document.createTextNode('${s.icone}'))"></i>${esc(s.nome)}</span>`;
@@ -123,26 +94,6 @@ function seloHTML(id) {
 function taxas(r) {
   const t = [['atenderam', div(r.atendidas, r.ligacoes)], ['deram atenção', div(r.atencao, r.atendidas)], ['matricularam', div(nMat(r), r.atencao)]];
   return t.map(([l, v]) => `<span><b>${v === null ? '—' : pct(v, 0)}</b> ${l}</span>`).join('');
-}
-
-function placar(d, m) {
-  const rs = doDia(d).filter((r) => (r.ligacoes || r.atendidas || r.atencao || nMat(r)));
-  if (!escolaConta() && !rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
-  rs.sort((a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0));
-  const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
-  const pod = rs.slice(0, 3); const resto = rs.slice(3);
-  const linhaP = (r, pos) => { const mp = metasDe(r.pessoaId); const seq = sequencia(r.pessoaId, mp.ligacoes, d); const sel = selosDe(r, rs, mp.ligacoes);
-    return `<div class="pl-pd p${pos}${r.pessoaId === euId() ? ' eu' : ''}"><span class="pl-pd-pos">${['🥇', '🥈', '🥉'][pos - 1]}</span><b>${esc(r.pessoa || '—')}</b>
-      <span class="pl-pd-n">${num(nMat(r))}<small> matr.</small></span><small>${num(r.ligacoes || 0)} lig · ${num(r.atencao || 0)} atenção</small>
-      <span class="pl-pd-x">${seq.dias ? `🔥${seq.dias}` : ''} ${sel.map((id) => SELOS[id].icone).join('')}</span><div class="pl-pd-step"></div></div>`; };
-  const linhaR = (r) => { const on = ontem(r.pessoaId, d); const x = on ? (r.ligacoes || 0) - on.ligacoes : null;
-    return `<li class="${r.pessoaId === euId() ? 'eu' : ''}"><b>${esc(r.pessoa || '—')}</b><span>${num(r.ligacoes || 0)} lig · ${num(r.atencao || 0)} atenção · ${num(nMat(r))} matr.</span>
-      <em class="${x > 0 ? 'up' : ''}">${x === null ? 'primeiro dia' : x > 0 ? `▲ +${x} que no último dia` : x === 0 ? 'igual ao último dia' : 'bora virar'}</em></li>`; };
-  return `<section class="card pl-rank">
-    <header class="card-head"><div><p class="hj-k">Placar do dia</p><h2>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h2></div></header>
-    ${rs.length ? `<div class="pl-podio">${[pod[1] && linhaP(pod[1], 2), pod[0] && linhaP(pod[0], 1), pod[2] && linhaP(pod[2], 3)].filter(Boolean).join('')}</div>
-      ${resto.length ? `<p class="pl-resto-t">Cada um contra si mesmo</p><ul class="pl-resto">${resto.map(linhaR).join('')}</ul>` : ''}` : '<p class="muted">Ninguém lançou números neste dia.</p>'}
-  </section>`;
 }
 
 function totais(d) {
@@ -164,37 +115,6 @@ function somaPeriodo(a, b) {
   const rs = store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b);
   return { matriculas: sum(rs, nMat), ligacoes: sum(rs, (r) => r.ligacoes), faturamento: sum(rs, fatDia) };
 }
-function anel(v, meta) {
-  const p = meta ? Math.min(1, v / meta) : 0; const c = 2 * Math.PI * 42;
-  return `<svg class="pl-anel${meta && v >= meta ? ' ok' : ''}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="42" class="v" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/></svg>`;
-}
-function metaCard(tit, sub, real, meta) {
-  const linha = (rot, v, mt, f = num) => `<div class="pl-ml"><span>${rot}</span><b>${f(v)}<small> / ${mt ? f(mt) : '—'}</small></b>${barra(v, mt)}</div>`;
-  const falta = Math.max(0, (meta.matriculas || 0) - real.matriculas);
-  return `<article class="pl-mc${meta.matriculas && real.matriculas >= meta.matriculas ? ' bateu' : ''}">
-    <header><p class="hj-k">${tit}</p><small>${sub}</small></header>
-    <div class="pl-mc-top"><div class="pl-anel-w">${anel(real.matriculas, meta.matriculas)}<div class="pl-anel-n"><b>${num(real.matriculas)}</b><small>de ${num(meta.matriculas)}</small></div></div>
-      <div><p class="pl-mc-t">Matrículas</p><p class="pl-mc-f">${!meta.matriculas ? 'Defina a meta' : falta ? `Faltam <b>${num(falta)}</b>` : '<b>Meta batida!</b> 🏆'}</p></div></div>
-    ${linha('Ligações', real.ligacoes, meta.ligacoes)}
-    ${gestor() ? linha('Faturamento', real.faturamento, meta.faturamento, brl) : ''}
-  </article>`;
-}
-function hero(d) {
-  const mt = metasTime(); const ws = weekStart(d);
-  const t = today();
-  return `<section class="pl-hero">
-    <div class="pl-hero-bar">
-      <div class="pl-dias"><button class="btn sm ghost" data-dia="-1" aria-label="Dia anterior">‹</button>
-        <b>${d === t ? 'Hoje' : esc(fmtDow(d))}, ${esc(fmtDateLong(d))}</b>
-        <button class="btn sm ghost" data-dia="1" aria-label="Próximo dia"${d >= t ? ' disabled' : ''}>›</button>
-        ${d !== t ? '<button class="btn sm" data-dia="0">Hoje</button>' : ''}</div>
-      ${gestor() ? `<div class="pl-hero-acts"><button class="btn sm" data-act="resumo">Resumo do dia</button><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm primary" data-act="metas">Editar metas</button></div>` : ''}
-    </div>
-    ${(() => { const r = somaPeriodo(ws, addDays(ws, 6)); const f = Math.max(0, (mt.semana.matriculas || 0) - r.matriculas); return mt.semana.matriculas ? `<p class="pl-coletivo">${f ? `O time está a <b>${num(f)} matrícula${f > 1 ? 's' : ''}</b> da meta da semana. Cada ligação empurra essa barra.` : '<b>Meta da semana batida pelo time!</b> 🏆'}</p>` : ''; })()}
-    <div class="pl-metas">${metaCard('Meta do dia', 'time inteiro', somaPeriodo(d, d), mt.dia)}${metaCard('Meta da semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, somaPeriodo(ws, addDays(ws, 6)), mt.semana)}</div>
-  </section>`;
-}
-
 // Visão da escola (dono/coordenação): dinheiro, conversão do time e quem ainda não lançou.
 function escola(d) {
   const ws = weekStart(d); const ms = d.slice(0, 8) + '01';
@@ -225,12 +145,101 @@ function interno(d, m) {
     </header><div class="pl-conts">${blocos.join('')}</div></section>`;
 }
 
-export function render() {
+// ——— HUD (layout de SaaS gamificado) ———
+const inic = (n) => String(n || '?').trim().split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+const ordem = (a, b) => nMat(b) - nMat(a) || (b.atencao || 0) - (a.atencao || 0) || (b.ligacoes || 0) - (a.ligacoes || 0);
+function progressoDia(r, m) {
+  const ks = [['ligacoes', r.ligacoes || 0], ['atendidas', r.atendidas || 0], ['atencao', r.atencao || 0], ['matriculas', nMat(r)]].filter(([k]) => m[k]);
+  return ks.length ? ks.reduce((a, [k, v]) => a + Math.min(1, v / m[k]), 0) / ks.length : 0;
+}
+function anelMini(p, txt) {
+  const c = 2 * Math.PI * 26;
+  return `<div class="hud-ring${p >= 1 ? ' ok' : ''}"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26"/><circle cx="30" cy="30" r="26" class="v" stroke-dasharray="${(c * Math.min(1, p)).toFixed(1)} ${c.toFixed(1)}"/></svg><b>${txt}</b></div>`;
+}
+function navDia(d) {
   const t = today();
-  if (!dia) dia = t;
-  const m = metas();
-  if (escolaConta()) return hero(dia) + escola(dia) + placar(dia, m) + interno(dia, m);
-  return hero(dia) + minhaArea(dia, m) + placar(dia, m) + (gestor() ? escola(dia) : '') + interno(dia, m);
+  return `<div class="hud-dias"><button class="btn sm ghost" data-dia="-1" aria-label="Dia anterior">‹</button><span>${d === t ? 'Hoje' : esc(fmtDow(d))}, ${esc(fmtDateLong(d))}</span><button class="btn sm ghost" data-dia="1" aria-label="Próximo dia"${d >= t ? ' disabled' : ''}>›</button>${d !== t ? '<button class="btn sm" data-dia="0">Hoje</button>' : ''}</div>`;
+}
+
+// Barra do jogador: quem sou, progresso do dia, posição, sequência e ações.
+function hudJogador(d, m, r, rs) {
+  const ed = d === today(); const p = progressoDia(r, m);
+  const pos = rs.findIndex((x) => x.pessoaId === euId()) + 1;
+  const seq = sequencia(euId(), m.ligacoes, d);
+  const nSel = selosDe(r, doDia(d), m.ligacoes).length;
+  const stat = (v, l) => `<div class="hud-stat"><b>${v}</b><small>${l}</small></div>`;
+  return `<section class="hud-top">
+    <div class="hud-id"><span class="hud-av">${esc(inic(euNome()))}</span><div><p class="hj-k">Seu dia</p><h2>${esc(euNome())}</h2>${navDia(d)}</div></div>
+    <div class="hud-stats">${anelMini(p, Math.round(p * 100) + '%')}${stat(pos ? pos + 'º' : '—', `de ${rs.length || 1} no placar`)}${stat('🔥 ' + seq.dias, seq.dias === 1 ? 'dia seguido' : 'dias seguidos')}${stat(nSel + '/5', 'selos hoje')}</div>
+    <div class="hud-acts"><button class="btn sm ghost" data-act="som" aria-pressed="${somLigado()}" title="Som">${somLigado() ? '🔊' : '🔇'}</button>${ed ? `<button class="btn sm" data-act="meudia">Meu dia</button><button class="btn primary" data-act="matricula">${ICON.plus} Registrar matrícula</button>` : ''}</div>
+  </section>`;
+}
+
+// Missões do dia: os 4 contadores em grade 2x2 + funil + comparação consigo mesmo.
+function missoes(d, m, r) {
+  const ed = d === today(); const mats = r.matriculas || []; const on = ontem(euId(), d);
+  const dif = (a, b, rot) => { const x = a - b; return x > 0 ? `<span class="up">▲ +${num(x)} ${rot}</span>` : x === 0 ? `<span>= ${rot}</span>` : `<span>faltam ${num(-x)} ${rot} para superar</span>`; };
+  return `<section class="card hud-miss">
+    <header class="hud-h"><div><p class="hj-k">Missões do dia</p><h3>Bata as 4 metas e feche o dia</h3></div><p class="pl-taxa">${taxas(r)}</p></header>
+    <div class="hud-conts">
+      ${ETAPAS.map(([k, rot, sub]) => contador(k, rot, sub, r[k] || 0, m[k], ed, !!r.checkin)).join('')}
+      <div class="pl-cont mat${m.matriculas && mats.length >= m.matriculas ? ' bateu' : ''}">
+        <div class="pl-ch"><b>Matrículas</b><small>fechadas hoje</small></div>
+        <div class="pl-num"><output>${num(mats.length)}</output></div>
+        <div class="pl-meta">${m.matriculas ? `meta ${num(m.matriculas)}${mats.length >= m.matriculas ? ' · batida' : ` · faltam ${num(m.matriculas - mats.length)}`}` : 'sem meta'}</div>
+        ${barra(mats.length, m.matriculas)}
+        ${mats.length ? `<ul class="pl-mats">${mats.map((x, i) => `<li><span>${esc(x.produto || 'Matrícula')}</span>${ed ? `<button class="btn sm ghost" data-editar="${i}">Ajustar</button>` : ''}</li>`).join('')}</ul>` : ''}
+      </div>
+    </div>
+    ${on ? `<p class="pl-vs"><b>Você vs. seu último dia:</b> ${dif(r.ligacoes || 0, on.ligacoes, 'ligações')} ${dif(r.atencao || 0, on.atencao, 'atenção')} ${dif(mats.length, on.matriculas, 'matrículas')}</p>` : ''}
+  </section>`;
+}
+
+// Lateral: metas do time (dia e semana) em formato compacto + coleção de selos.
+function metasLado(d) {
+  const mt = metasTime(); const ws = weekStart(d); const sem = somaPeriodo(ws, addDays(ws, 6)); const hoje = somaPeriodo(d, d);
+  const bloco = (tit, sub, real, meta) => { const p = meta.matriculas ? real.matriculas / meta.matriculas : 0; const f = Math.max(0, (meta.matriculas || 0) - real.matriculas);
+    return `<div class="hud-meta"><div class="hud-meta-h">${anelMini(p, num(real.matriculas))}<div><p class="hj-k">${tit}</p><b>${meta.matriculas ? (f ? `Faltam ${num(f)} matrícula${f > 1 ? 's' : ''}` : 'Meta batida! 🏆') : 'Defina a meta'}</b><small>${sub} · meta ${num(meta.matriculas)}</small></div></div>
+      <div class="pl-ml"><span>Ligações</span><b>${num(real.ligacoes)}<small> / ${num(meta.ligacoes)}</small></b>${barra(real.ligacoes, meta.ligacoes)}</div>
+      ${gestor() ? `<div class="pl-ml"><span>Faturamento</span><b>${brl(real.faturamento)}<small> / ${meta.faturamento ? brl(meta.faturamento) : '—'}</small></b>${barra(real.faturamento, meta.faturamento)}</div>` : ''}</div>`; };
+  return `<section class="card hud-metas"><p class="hj-k">Metas do time</p>${bloco('Hoje', 'time inteiro', hoje, mt.dia)}${bloco('Semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, sem, mt.semana)}
+    ${gestor() ? `<div class="hud-meta-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="metas">Editar metas</button><button class="btn sm" data-act="resumo">Resumo do dia</button></div>` : ''}</section>`;
+}
+function selosLado(d, r, m) {
+  const tem = selosDe(r, doDia(d), m.ligacoes);
+  return `<section class="card hud-selos"><p class="hj-k">Selos de hoje · ${tem.length}/5</p><ul>${Object.entries(SELOS).map(([id, s]) => `<li class="${tem.includes(id) ? 'on' : ''}"><i>${s.icone}</i><div><b>${esc(s.nome)}</b><small>${esc(s.faz)}</small></div>${tem.includes(id) ? '<span>✓</span>' : ''}</li>`).join('')}</ul></section>`;
+}
+
+// Ranking em formato de leaderboard: posição, pessoa, barra de progresso do dia, números e comparação.
+function leaderboard(d, rs) {
+  const lider = rs[0] && nMat(rs[0]) > 0 ? rs[0] : null;
+  return `<section class="card hud-lb"><header class="hud-h"><div><p class="hj-k">Placar do dia</p><h3>${lider ? `${esc(lider.pessoa)} lidera com ${nMat(lider)} matrícula${nMat(lider) > 1 ? 's' : ''}` : 'Ninguém matriculou ainda. A primeira é de quem?'}</h3></div></header>
+    ${rs.length ? `<div class="lb-head"><span>#</span><span>Pessoa</span><span>Progresso do dia</span><span>Lig.</span><span>Atenção</span><span>Matr.</span></div><ol class="lb">${rs.map((r, i) => {
+      const mp = metasDe(r.pessoaId); const p = progressoDia(r, mp); const seq = sequencia(r.pessoaId, mp.ligacoes, d); const sel = selosDe(r, rs, mp.ligacoes); const on = ontem(r.pessoaId, d); const x = on ? (r.ligacoes || 0) - on.ligacoes : null;
+      return `<li class="${r.pessoaId === euId() ? 'eu' : ''}${i < 3 ? ' top t' + (i + 1) : ''}"><span class="lb-pos">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+        <span class="lb-who"><span class="hud-av sm">${esc(inic(r.pessoa))}</span><span><b>${esc(r.pessoa || '—')}</b><small>${seq.dias ? `🔥${seq.dias} ` : ''}${sel.map((id) => SELOS[id].icone).join('')}${i >= 3 && x !== null && x > 0 ? ` <em>▲ +${x} que no último dia</em>` : ''}</small></span></span>
+        <span class="lb-bar"><span class="pl-bar${p >= 1 ? ' ok' : ''}"><span style="width:${Math.round(Math.min(1, p) * 100)}%"></span></span><small>${Math.round(p * 100)}%</small></span>
+        <span class="lb-n">${num(r.ligacoes || 0)}</span><span class="lb-n">${num(r.atencao || 0)}</span><span class="lb-n big">${num(nMat(r))}</span></li>`; }).join('')}</ol>` : '<p class="muted">Ninguém lançou números neste dia.</p>'}
+  </section>`;
+}
+function rankingDe(d) {
+  const rs = doDia(d).filter((r) => (r.ligacoes || r.atendidas || r.atencao || nMat(r)));
+  if (!escolaConta() && !rs.some((r) => r.pessoaId === euId()) && d === today()) rs.push(meu(d));
+  return rs.sort(ordem);
+}
+
+export function render() {
+  if (!dia) dia = today();
+  const rs = rankingDe(dia);
+  const coletivo = (() => { const mt = metasTime(); const ws = weekStart(dia); const r = somaPeriodo(ws, addDays(ws, 6)); const f = Math.max(0, (mt.semana.matriculas || 0) - r.matriculas); return mt.semana.matriculas ? `<p class="pl-coletivo">${f ? `O time está a <b>${num(f)} matrícula${f > 1 ? 's' : ''}</b> da meta da semana. Cada ligação empurra essa barra.` : '<b>Meta da semana batida pelo time!</b> 🏆'}</p>` : ''; })();
+  if (escolaConta()) {
+    return `<div class="hud-escola-top">${navDia(dia)}<div class="hud-acts"><button class="btn sm" data-act="metaspessoa">Metas por pessoa</button><button class="btn sm" data-act="resumo">Resumo do dia</button><button class="btn primary sm" data-act="metas">Editar metas</button></div></div>
+      ${escola(dia)}${coletivo}<div class="hud-grid"><div class="hud-main">${leaderboard(dia, rs)}${interno(dia, metas())}</div><aside class="hud-side">${metasLado(dia)}</aside></div>`;
+  }
+  const m = metasDe(euId()); const r = meu(dia);
+  return `${hudJogador(dia, m, r, rs)}${coletivo}
+    <div class="hud-grid"><div class="hud-main">${missoes(dia, m, r)}${leaderboard(dia, rs)}</div>
+    <aside class="hud-side">${metasLado(dia)}${selosLado(dia, r, m)}${gestor() ? escola(dia) : ''}${interno(dia, metas())}</aside></div>`;
 }
 
 // ——— ações ———
