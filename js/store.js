@@ -10,6 +10,7 @@
 import { uid } from './util.js';
 
 export const COLLECTIONS = [
+  'placar',    // placar do dia: números de cada pessoa (id = data_usuário) e posts do dia (data_posts)
   'jogo',      // jogo de cada pessoa (missões, sequência, título), id = usuário
   'settings',  // configuração geral (doc único "main")
   'courses',   // cursos e preço
