@@ -3,7 +3,7 @@
 // Faturamento e posts são internos: só a coordenação vê o faturamento.
 
 import { store } from '../store.js';
-import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div } from '../util.js';
+import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div, weekStart, fmtDate } from '../util.js';
 import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
@@ -100,14 +100,44 @@ function totais(d) {
   return t;
 }
 
-function timeArea(d, m) {
-  const t = totais(d);
-  const pessoas = Math.max(1, doDia(d).length);
-  const kpi = (rot, v, meta) => `<article class="kpi"><h3>${rot}</h3><p class="kpi-v">${num(v)}</p><p class="kpi-d">${meta ? `meta do time ${num(meta * pessoas)}` : ''}</p></article>`;
-  return `<section class="card"><header class="card-head"><div><p class="hj-k">Time no dia</p><h2>${num(t.ligacoes)} ligações, ${num(t.mat)} matrícula${t.mat === 1 ? '' : 's'}</h2></div>
-    ${gestor() ? `<button class="btn" data-act="resumo">${ICON.arrow} Resumo do dia</button>` : ''}</header>
-    <section class="kpis">${kpi('Ligações', t.ligacoes, m.ligacoes)}${kpi('Atenderam', t.atendidas, m.atendidas)}${kpi('Deram atenção', t.atencao, m.atencao)}${kpi('Matrículas', t.mat, m.matriculas)}</section>
-    <p class="pl-taxa">${taxas({ ligacoes: t.ligacoes, atendidas: t.atendidas, atencao: t.atencao, matriculas: Array(t.mat) })}</p>
+export function metasTime() {
+  const m = metas(); const s = store.settings(); const n = Math.max(1, Number(s.pessoasTime) || 5);
+  const dia0 = { matriculas: m.matriculas * n, ligacoes: m.ligacoes * n, faturamento: m.faturamento };
+  const dia = { ...dia0, ...(s.metasTime?.dia || {}) };
+  const semana = { matriculas: dia.matriculas * 5, ligacoes: dia.ligacoes * 5, faturamento: dia.faturamento * 5, ...(s.metasTime?.semana || {}) };
+  return { dia, semana, pessoas: n };
+}
+function somaPeriodo(a, b) {
+  const rs = store.all(COLL).filter((r) => r.tipo !== 'posts' && r.data >= a && r.data <= b);
+  return { matriculas: sum(rs, nMat), ligacoes: sum(rs, (r) => r.ligacoes), faturamento: sum(rs, fatDia) };
+}
+function anel(v, meta) {
+  const p = meta ? Math.min(1, v / meta) : 0; const c = 2 * Math.PI * 42;
+  return `<svg class="pl-anel${meta && v >= meta ? ' ok' : ''}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="42" class="v" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/></svg>`;
+}
+function metaCard(tit, sub, real, meta) {
+  const linha = (rot, v, mt, f = num) => `<div class="pl-ml"><span>${rot}</span><b>${f(v)}<small> / ${mt ? f(mt) : '—'}</small></b>${barra(v, mt)}</div>`;
+  const falta = Math.max(0, (meta.matriculas || 0) - real.matriculas);
+  return `<article class="pl-mc${meta.matriculas && real.matriculas >= meta.matriculas ? ' bateu' : ''}">
+    <header><p class="hj-k">${tit}</p><small>${sub}</small></header>
+    <div class="pl-mc-top"><div class="pl-anel-w">${anel(real.matriculas, meta.matriculas)}<div class="pl-anel-n"><b>${num(real.matriculas)}</b><small>de ${num(meta.matriculas)}</small></div></div>
+      <div><p class="pl-mc-t">Matrículas</p><p class="pl-mc-f">${!meta.matriculas ? 'Defina a meta' : falta ? `Faltam <b>${num(falta)}</b>` : '<b>Meta batida!</b> 🏆'}</p></div></div>
+    ${linha('Ligações', real.ligacoes, meta.ligacoes)}
+    ${gestor() ? linha('Faturamento', real.faturamento, meta.faturamento, brl) : ''}
+  </article>`;
+}
+function hero(d) {
+  const mt = metasTime(); const ws = weekStart(d);
+  const t = today();
+  return `<section class="pl-hero">
+    <div class="pl-hero-bar">
+      <div class="pl-dias"><button class="btn sm ghost" data-dia="-1" aria-label="Dia anterior">‹</button>
+        <b>${d === t ? 'Hoje' : esc(fmtDow(d))}, ${esc(fmtDateLong(d))}</b>
+        <button class="btn sm ghost" data-dia="1" aria-label="Próximo dia"${d >= t ? ' disabled' : ''}>›</button>
+        ${d !== t ? '<button class="btn sm" data-dia="0">Hoje</button>' : ''}</div>
+      ${gestor() ? `<div class="pl-hero-acts"><button class="btn sm" data-act="resumo">Resumo do dia</button><button class="btn sm primary" data-act="metas">Editar metas</button></div>` : ''}
+    </div>
+    <div class="pl-metas">${metaCard('Meta do dia', 'time inteiro', somaPeriodo(d, d), mt.dia)}${metaCard('Meta da semana', `${fmtDate(ws)} a ${fmtDate(addDays(ws, 6))}`, somaPeriodo(ws, addDays(ws, 6)), mt.semana)}</div>
   </section>`;
 }
 
@@ -126,24 +156,20 @@ function interno(d, m) {
     const fatAno = sum(doAno, fatDia); const contratoAno = sum(doAno, (r) => sum(r.matriculas || [], (x) => x.contrato));
     blocos.push(`<div class="pl-cont${m.faturamento && t.fat >= m.faturamento ? ' bateu' : ''}"><div class="pl-ch"><b>Faturamento do dia</b><small>entrada no ato</small></div>
       <div class="pl-num"><output>${brl(t.fat)}</output></div>
-      <div class="pl-meta">${m.faturamento ? `meta ${brl(m.faturamento)}` : 'defina a meta em Metas do dia'}</div>${barra(t.fat, m.faturamento)}</div>`);
+      <div class="pl-meta">${m.faturamento ? `meta ${brl(m.faturamento)}` : 'defina em Editar metas'}</div>${barra(t.fat, m.faturamento)}</div>`);
     blocos.push(`<div class="pl-cont"><div class="pl-ch"><b>Contratado no ano</b><small>${ano}, somando as parcelas</small></div>
       <div class="pl-num"><output>${brl(contratoAno)}</output></div><div class="pl-meta">entrou no ato: ${brl(fatAno)} · hoje contratou ${brl(t.contrato)}</div></div>`);
   }
   if (!blocos.length) return '';
   return `<section class="card pl-int"><header class="card-head"><div><p class="hj-k">Uso interno</p><h2>${gestor() ? 'Conteúdo e faturamento' : 'Conteúdo do dia'}</h2></div>
-    ${gestor() ? `<button class="btn sm" data-act="metas">Metas do dia</button>` : ''}</header><div class="pl-conts">${blocos.join('')}</div></section>`;
+    </header><div class="pl-conts">${blocos.join('')}</div></section>`;
 }
 
 export function render() {
   const t = today();
   if (!dia) dia = t;
   const m = metas();
-  const nav = `<div class="pl-dias"><button class="btn sm ghost" data-dia="-1" aria-label="Dia anterior">‹</button>
-    <b>${dia === t ? 'Hoje' : esc(fmtDow(dia))}, ${esc(fmtDateLong(dia))}</b>
-    <button class="btn sm ghost" data-dia="1" aria-label="Próximo dia"${dia >= t ? ' disabled' : ''}>›</button>
-    ${dia !== t ? '<button class="btn sm" data-dia="0">Voltar para hoje</button>' : ''}</div>`;
-  return nav + minhaArea(dia, m) + placar(dia, m) + timeArea(dia, m) + interno(dia, m);
+  return hero(dia) + minhaArea(dia, m) + placar(dia, m) + interno(dia, m);
 }
 
 // ——— ações ———
@@ -219,7 +245,7 @@ function resumoDialog() {
   const fone = String(store.settings().whatsCoordenador || '').replace(/\D/g, '');
   openDialog({
     title: 'Resumo do dia',
-    html: `<pre class="pl-resumo">${esc(txt)}</pre><p class="hint">${fone ? 'Vai para o número da coordenação salvo em Metas do dia.' : 'Salve o seu WhatsApp em Metas do dia para mandar direto para você.'}</p><button type="button" class="btn sm" id="pl-copiar">Copiar texto</button>`,
+    html: `<pre class="pl-resumo">${esc(txt)}</pre><p class="hint">${fone ? 'Vai para o número salvo em Editar metas.' : 'Salve o seu WhatsApp em Editar metas para mandar direto para você.'}</p><button type="button" class="btn sm" id="pl-copiar">Copiar texto</button>`,
     saveLabel: 'Enviar no WhatsApp',
     onOpen: (f) => f.querySelector('#pl-copiar')?.addEventListener('click', () => copyText(txt)),
     onSave: () => { window.open(`https://wa.me/${fone}?text=` + encodeURIComponent(txt), '_blank', 'noopener'); },
@@ -227,24 +253,33 @@ function resumoDialog() {
 }
 
 function metasDialog(ctx) {
-  const m = metas(); const s = store.settings();
+  const m = metas(); const s = store.settings(); const mt = metasTime();
   openDialog({
-    title: 'Metas do dia',
+    title: 'Editar metas',
     fields: [
-      { type: 'section', label: 'Por pessoa, todo dia' },
+      { type: 'section', label: 'Meta do dia (time inteiro)' },
+      { name: 'd_matriculas', label: 'Matrículas', type: 'number', value: mt.dia.matriculas },
+      { name: 'd_ligacoes', label: 'Ligações', type: 'number', value: mt.dia.ligacoes },
+      { name: 'd_faturamento', label: 'Faturamento (R$)', type: 'number', value: mt.dia.faturamento },
+      { type: 'section', label: 'Meta da semana (time inteiro)' },
+      { name: 's_matriculas', label: 'Matrículas', type: 'number', value: mt.semana.matriculas },
+      { name: 's_ligacoes', label: 'Ligações', type: 'number', value: mt.semana.ligacoes },
+      { name: 's_faturamento', label: 'Faturamento (R$)', type: 'number', value: mt.semana.faturamento },
+      { type: 'section', label: 'Meta de cada pessoa, por dia' },
       { name: 'ligacoes', label: 'Ligações', type: 'number', value: m.ligacoes },
       { name: 'atendidas', label: 'Atenderam', type: 'number', value: m.atendidas },
       { name: 'atencao', label: 'Deram atenção', type: 'number', value: m.atencao },
       { name: 'matriculas', label: 'Matrículas', type: 'number', value: m.matriculas },
-      { type: 'section', label: 'Do time, todo dia (interno)' },
-      { name: 'posts', label: 'Posts', type: 'number', value: m.posts },
-      { name: 'faturamento', label: 'Faturamento (R$)', type: 'number', value: m.faturamento },
+      { type: 'section', label: 'Outros' },
+      { name: 'posts', label: 'Posts por dia', type: 'number', value: m.posts },
+      { name: 'pessoasTime', label: 'Pessoas no time', type: 'number', value: mt.pessoas },
       { name: 'whatsCoordenador', label: 'Seu WhatsApp para o resumo', value: s.whatsCoordenador, placeholder: '61 99999-9999', full: true },
     ],
     onSave: (d) => {
-      const { whatsCoordenador, ...md } = d;
-      Object.keys(md).forEach((k) => { md[k] = Math.max(0, Number(md[k]) || 0); });
-      store.put('settings', { ...store.settings(), id: 'main', metasDia: md, whatsCoordenador });
+      const n = (v) => Math.max(0, Number(v) || 0);
+      const pick = (pre) => ({ matriculas: n(d[pre + 'matriculas']), ligacoes: n(d[pre + 'ligacoes']), faturamento: n(d[pre + 'faturamento']) });
+      const metasDia = { ligacoes: n(d.ligacoes), atendidas: n(d.atendidas), atencao: n(d.atencao), matriculas: n(d.matriculas), posts: n(d.posts), faturamento: n(d.d_faturamento) };
+      store.put('settings', { ...store.settings(), id: 'main', metasDia, metasTime: { dia: pick('d_'), semana: pick('s_') }, pessoasTime: n(d.pessoasTime) || 5, whatsCoordenador: d.whatsCoordenador });
       toast('Metas salvas.'); ctx.refresh();
     },
   });

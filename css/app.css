@@ -2244,3 +2244,31 @@ dialog.wa-qr-dlg { width: min(400px, calc(100vw - 32px)); padding: var(--space-6
 .btn.primary, .ms-check[aria-pressed="true"], .xp-float { box-shadow: none; }
 .btn.primary { background: var(--primary); }
 .mo-progress, .app-bg { display: none !important; }
+/* Placar: metas do dia e da semana no topo */
+.pl-hero { margin-bottom: 16px; }
+.pl-hero-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.pl-hero-bar .pl-dias { margin: 0; }
+.pl-hero-acts { display: flex; gap: 8px; }
+.pl-metas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pl-mc { border-radius: 20px; padding: 18px; background: linear-gradient(160deg, rgba(139,0,255,.28), rgba(139,0,255,.06) 60%), #0c0c10; border: 1px solid rgba(139,0,255,.45); display: grid; gap: 12px; }
+.pl-mc.bateu { border-color: #C6FF00; }
+.pl-mc header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pl-mc header .hj-k { margin: 0; }
+.pl-mc header small { color: rgba(255,255,255,.55); font-size: 12px; }
+.pl-mc-top { display: flex; align-items: center; gap: 16px; }
+.pl-anel-w { position: relative; width: 104px; height: 104px; flex: none; }
+.pl-anel { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pl-anel circle { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 9; }
+.pl-anel circle.v { stroke: #8B00FF; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.pl-anel.ok circle.v { stroke: #C6FF00; }
+.pl-anel-n { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.pl-anel-n b { font-size: 32px; line-height: 1; }
+.pl-anel-n small { color: rgba(255,255,255,.6); font-size: 12px; }
+.pl-mc-t { margin: 0; font-size: 18px; font-weight: 700; }
+.pl-mc-f { margin: 4px 0 0; color: rgba(255,255,255,.75); }
+.pl-mc-f b { color: #C6FF00; }
+.pl-ml { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline; font-size: 13px; }
+.pl-ml b { font-variant-numeric: tabular-nums; }
+.pl-ml small { color: rgba(255,255,255,.5); font-weight: 400; }
+.pl-ml .pl-bar { grid-column: 1 / -1; }
+@media (max-width: 720px) { .pl-metas { grid-template-columns: 1fr; } .pl-anel-w { width: 88px; height: 88px; } }
