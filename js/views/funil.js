@@ -10,6 +10,7 @@ import {
   matriculaDialog, loseDialog, editLead, courseOpts, campOpts, moveToCol, pipelines, pipeline, leadCol, leadStage, leadPipeId,
   pipeDialog, productDialog, responsaveis, tagList, TEMPERATURAS, myName, recebido,
 } from '../leads.js';
+import { waMaterial, materialDialog, copiarMaterial } from '../material.js';
 import { botoesIcone, ultimoContato, discador, registrar, RESULTADOS, waApi, roteiroDialog } from '../contato.js';
 
 const PIPE_KEY = 'liceu.funil.atual';
@@ -136,6 +137,7 @@ function cardHTML(l, p) {
         <details class="lead-more"><summary class="lc-ic" title="Mais ações" aria-label="Mais ações">${ICON.mais}</summary><div class="lead-pop">
           ${l.visitouEm ? '' : `<button type="button" data-visit="${esc(l.id)}">Marcar que visitou</button>`}
           <button type="button" data-edit="${esc(l.id)}">Abrir ficha</button>
+          ${waMaterial(l) ? `<a class="lp-a" href="${esc(waMaterial(l))}" target="_blank" rel="noopener" data-wa-mat="${esc(l.id)}">Mandar material do curso</a>` : ''}
           <button type="button" class="bad" data-lose="${esc(l.id)}">Marcar como perdido</button>
         </div></details>
       </span>
@@ -499,6 +501,8 @@ export function mount(root, ctx) {
     // Um menu "⋯" aberto por vez; clicar fora ou numa ação fecha.
     root.querySelectorAll('.lead-more[open]').forEach((d) => { if (!d.contains(e.target) || e.target.closest('.lead-pop button')) d.open = false; });
     const km = e.target.closest('[data-act="kpis-todos"]'); if (km) { const k = root.querySelector('#fn-kpis'); const todos = k.classList.toggle('limit') === false; km.textContent = todos ? 'Mostrar só o essencial' : 'Ver todos os números do funil'; return; }
+    // Material do curso: abre o wa.me com o resumo pronto e registra o toque (não desvia para Conversas).
+    const wm = e.target.closest('[data-wa-mat]'); if (wm) { registrar(wm.dataset.waMat, 'wa'); return; }
     const wa = e.target.closest('[data-wa]'); if (wa) { if (waApi()) { e.preventDefault(); location.hash = '#conversas?lead=' + encodeURIComponent(wa.dataset.wa); } else registrar(wa.dataset.wa, 'wa'); return; }
     const tel = e.target.closest('[data-tel]'); if (tel) { if (!tel.dataset.nopop) setTimeout(() => resultadoDialog(tel.dataset.tel, ctx), 400); return; }
     const res = e.target.closest('[data-res][data-lead]'); if (res) { registrar(res.dataset.lead, 'tel', res.dataset.res); toast('Registrado. Próximo da fila.'); ctx.refresh(); return; }
@@ -573,6 +577,8 @@ export function mount(root, ctx) {
       return ctx.refresh();
     }
     if (ds.act === 'roteiro') return roteiroDialog(() => ctx.refresh());
+    if (ds.material) return materialDialog(store.get('courses', ds.material), () => ctx.refresh());
+    if (ds.copiarMaterial) return copiarMaterial(ds.copiarMaterial, b);
     if (ds.act === 'resp') return respDialog(null, ctx);
     if (ds.act === 'import') return importDialog(ctx, p);
     if (ds.act === 'zerar') return zerarDialog(ctx, p);

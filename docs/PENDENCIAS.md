@@ -54,3 +54,9 @@ Serve para começar já, sem esperar a aprovação do Embedded Signup.
 4. Automações (gatilho → condição → ação) começando por: lead sem resposta em X minutos, reserva parada, opt-out.
 5. Reformulação dos Relatórios e do Funil (gráficos, velocidade, previsão).
 6. Painel do dono da plataforma (todas as empresas, planos e consumo).
+
+## Material de matrícula por curso (10/12/2026)
+- Modo ligação mostra o material do curso do lead (`js/material.js`); Enfermagem já vem com o modelo da página
+  https://colegioexito.com.br/tec-mais/enfermagem.
+- [ ] Preencher **valores e condições** de cada curso (Configurações › Cursos › Material): a página não traz preço.
+- [ ] Criar o material dos outros cursos (Segurança do Trabalho, Administração, Injetáveis...).

@@ -12,6 +12,7 @@ import { courseName } from '../metrics.js';
 import * as saas from './saas.js';
 import { ROLES, isAdminRole } from '../access.js';
 import { FERRAMENTAS_IA, iaOnline } from '../ia.js';
+import { materialDialog } from '../material.js';
 
 
 // Abas das Configurações, do ponto de vista de quem assina o Klasso.
@@ -58,7 +59,7 @@ export function render(ctx = {}) {
   </section>
   <section class="card">
     <header class="card-head"><div><h2>Cursos</h2><p class="muted">O preço é o valor padrão da matrícula</p></div><button class="btn sm" data-cfg="course">${ICON.plus} Novo curso</button></header>
-    ${courses.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Curso</th><th class="r">Preço</th><th>Situação</th><th></th></tr></thead><tbody>${courses.map((c) => `<tr><td>${esc(c.nome)}</td><td class="r">${c.preco ? brl(c.preco) : '—'}</td><td>${c.ativo === false ? 'Inativo' : 'Ativo'}</td><td class="r"><button class="btn sm" data-course="${esc(c.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-sm">Cadastre os cursos que a escola vende. É o primeiro passo para medir custo por matrícula.</p>'}
+    ${courses.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Curso</th><th class="r">Preço</th><th>Situação</th><th></th></tr></thead><tbody>${courses.map((c) => `<tr><td>${esc(c.nome)}</td><td class="r">${c.preco ? brl(c.preco) : '—'}</td><td>${c.ativo === false ? 'Inativo' : 'Ativo'}</td><td class="r"><span class="row-actions"><button class="btn sm" data-material="${esc(c.id)}" title="O que o time usa na ligação e manda no WhatsApp">Material${c.material ? '' : ' +'}</button><button class="btn sm ghost" data-course="${esc(c.id)}">Editar</button></span></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty-sm">Cadastre os cursos que a escola vende. É o primeiro passo para medir custo por matrícula.</p>'}
   </section>
   <section class="card">
     <header class="card-head"><div><h2>Produtos</h2><p class="muted">O que você vende. No ganho, o produto preenche curso, valor e pagamento</p></div><div class="row-actions"><button class="btn sm ghost" data-act="tabela-tecmais">Carregar tabela TEC Mais</button><button class="btn sm" data-cfg="product">${ICON.plus} Novo produto</button></div></header>
@@ -248,6 +249,7 @@ export function mount(root, ctx) {
     if (!b) return;
     const ds = b.dataset;
     if (ds.course) return courseDialog(store.get('courses', ds.course), ctx);
+    if (ds.material) return materialDialog(store.get('courses', ds.material), () => ctx.refresh());
     if (ds.product) return productDialog(store.get('products', ds.product), ctx);
     if (ds.act === 'tabela-tecmais') { const { PRODUTOS_TECMAIS } = await import('../tecmais.js'); PRODUTOS_TECMAIS.forEach((p) => store.put('products', { ...(store.get('products', p.id) || {}), ...p })); toast('Tabela carregada: Enfermagem e Administração, normal e especial.'); return ctx.refresh(); }
     if (ds.pipeEdit) return pipeDialog(pipelines().find((p) => p.id === ds.pipeEdit), ctx);

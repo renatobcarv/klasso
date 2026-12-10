@@ -7,6 +7,7 @@ import { courseName, settings } from './metrics.js';
 import { myName } from './leads.js';
 import { openDialog, toast, ICON } from './ui.js';
 import { auth } from './auth.js';
+import { painelMaterial } from './material.js';
 
 export const RESULTADOS = [
   { id: 'avancou', t: 'Atendeu e avançou', cls: 'win', retorno: null },
@@ -152,7 +153,10 @@ export function discador(leads, pos = 0) {
         <button type="button" class="btn sm ghost" data-pular="${i + 1}">Pular →</button></div>
       ${hist.length ? `<ul class="dial-hist">${hist.map((c) => `<li>${fmtDate(c.data)} ${esc(c.hora || '')} · ${c.canal === 'tel' ? 'Ligação' : 'WhatsApp'}${c.resultado ? ': ' + esc(LABEL[c.resultado]) : ''}${c.por ? ' · ' + esc(c.por) : ''}</li>`).join('')}</ul>` : ''}
     </section>
-    <details class="dial-script" open><summary>Roteiro de ligação</summary><button type="button" class="btn sm ghost dial-script-edit" data-act="roteiro">Editar roteiro</button><ol>${roteiro().map((x) => `<li><b>${esc(x.titulo)}</b><p>${esc(sub(x.texto))}</p></li>`).join('')}</ol></details>
+    <div class="dial-side">
+      ${painelMaterial(l)}
+      <details class="dial-script"><summary>Roteiro de ligação</summary><button type="button" class="btn sm ghost dial-script-edit" data-act="roteiro">Editar roteiro</button><ol>${roteiro().map((x) => `<li><b>${esc(x.titulo)}</b><p>${esc(sub(x.texto))}</p></li>`).join('')}</ol></details>
+    </div>
   </div>`;
 }
 
