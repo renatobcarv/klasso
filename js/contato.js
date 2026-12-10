@@ -98,7 +98,7 @@ export function roteiroDialog(onSaved) {
     html: `<p class="hint">Use <code>{nome}</code> (primeiro nome do lead), <code>{eu}</code> (seu nome) e <code>{curso}</code>: o sistema troca na hora da ligação. Vale para todo o time.</p>
       <ol class="rt-list" id="rt-list"></ol>
       <div class="row-actions"><button type="button" class="btn sm" data-rt-add>+ Nova etapa</button><span class="grow"></span><button type="button" class="btn sm ghost" data-rt-reset>Voltar ao roteiro padrão</button></div>`,
-    onOpen: (form) => {
+    onOpen: (form, d) => { // d = o <dialog>; a constante dlg ainda não existe enquanto onOpen roda
       const lista = form.querySelector('#rt-list');
       const ler = () => { itens = [...lista.querySelectorAll('.rt-row')].map((li) => ({ titulo: li.querySelector('[data-k="titulo"]').value.trim(), texto: li.querySelector('[data-k="texto"]').value.trim() })); };
       const pintar = () => { lista.innerHTML = itens.map(linha).join(''); };
@@ -111,7 +111,7 @@ export function roteiroDialog(onSaved) {
         else if (b.hasAttribute('data-rt-up') && i > 0) { ler(); [itens[i - 1], itens[i]] = [itens[i], itens[i - 1]]; pintar(); }
         else if (b.hasAttribute('data-rt-reset')) { itens = ROTEIRO_PADRAO.map((x) => ({ ...x })); pintar(); }
       });
-      dlg._lerRoteiro = ler;
+      d._lerRoteiro = ler;
     },
     onSave: () => {
       dlg._lerRoteiro();
@@ -154,9 +154,9 @@ export function discador(leads, pos = 0) {
       ${hist.length ? `<ul class="dial-hist">${hist.map((c) => `<li>${fmtDate(c.data)} ${esc(c.hora || '')} · ${c.canal === 'tel' ? 'Ligação' : 'WhatsApp'}${c.resultado ? ': ' + esc(LABEL[c.resultado]) : ''}${c.por ? ' · ' + esc(c.por) : ''}</li>`).join('')}</ul>` : ''}
     </section>
     <div class="dial-side">
-      ${painelMaterial(l)}
-      <details class="dial-script"><summary>Roteiro de ligação</summary><button type="button" class="btn sm ghost dial-script-edit" data-act="roteiro">Editar roteiro</button><ol>${roteiro().map((x) => `<li><b>${esc(x.titulo)}</b><p>${esc(sub(x.texto))}</p></li>`).join('')}</ol></details>
+      <details class="dial-script" open><summary>Roteiro de ligação</summary><button type="button" class="btn sm ghost dial-script-edit" data-act="roteiro">Editar roteiro</button><ol>${roteiro().map((x) => `<li><b>${esc(x.titulo)}</b><p>${esc(sub(x.texto))}</p></li>`).join('')}</ol></details>
     </div>
+    ${painelMaterial(l)}
   </div>`;
 }
 
