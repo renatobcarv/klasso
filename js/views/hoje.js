@@ -73,7 +73,7 @@ function materialSec() {
   const cs = cursos();
   if (!cs.length) return `<section class="card kit-col kit-vazio"><p class="hj-k">Material do curso</p>
     <h2>Cadastre o primeiro curso</h2>
-    <p class="muted">${gestor() ? 'Cada curso ganha cards com as respostas para a ligação (tempo, horário, parcelas, onde trabalhar), as objeções e o resumo para o WhatsApp. Enfermagem já vem preenchido com o modelo da página.' : 'Peça para a coordenação cadastrar os cursos.'}</p>
+    <p class="muted">${gestor() ? 'Cada curso ganha cards com as respostas para a ligação (tempo, horário, parcelas, onde trabalhar), as objeções e o resumo para o WhatsApp. Os cursos da TEC Mais (Enfermagem, Administração, Segurança do Trabalho, APH e Injetáveis) já vêm preenchidos com o modelo da página.' : 'Peça para a coordenação cadastrar os cursos.'}</p>
     ${gestor() ? `<button type="button" class="btn primary" data-act="novo-curso">${ICON.plus} Cadastrar curso</button>` : ''}</section>`;
   if (!cs.some((c) => c.id === cursoSel)) cursoSel = cs[0].id;
   return `<section class="kit-col">
@@ -87,7 +87,7 @@ function novoCurso(ctx) {
   openDialog({
     title: 'Novo curso',
     fields: [
-      { name: 'nome', label: 'Nome do curso', required: true, full: true, hint: 'Ex.: Técnico em Enfermagem. Com "Enfermagem" no nome, o material já vem preenchido.' },
+      { name: 'nome', label: 'Nome do curso', required: true, full: true, hint: 'Ex.: Técnico em Enfermagem. Com o nome de um curso da TEC Mais (Enfermagem, Administração, Segurança do Trabalho, APH, Injetáveis), o material já vem preenchido.' },
       { name: 'preco', label: 'Valor da matrícula (R$)', type: 'number' },
     ],
     saveLabel: 'Cadastrar e montar material',
