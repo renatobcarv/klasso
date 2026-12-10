@@ -1,10 +1,11 @@
-// Meu Arsenal: patente (evolução geral) separada das conquistas (feitos específicos, comprovados por dados).
+// Meu Perfil: rotina do dia, patente (evolução geral) separada das conquistas (feitos específicos, comprovados por dados).
 
 import { esc, num, brl } from '../util.js';
 import { estado, RANKS, conquistas, tituloAtivo, usarTitulo, XP } from '../game.js';
 import { perfil, minhasQuests, marcarEstudo, montarQuiz, NIVEL_NOME } from '../perfil.js';
 import { auth } from '../auth.js';
 import { ICON } from '../ui.js';
+import { rotinaCard, rotinaDialog, usarModelo, baixarICS } from '../rotina.js';
 
 function questsCard() {
   const p = perfil(); const qs = minhasQuests(); const ok = qs.filter((q) => q.ok).length;
@@ -23,7 +24,7 @@ export function render() {
   const ganhas = cs.filter((c) => c.ok);
   const tit = cs.find((c) => c.id === tituloAtivo() && c.ok);
   const cats = [...new Set(cs.map((c) => c.cat))];
-  return `
+  return `<div id="rotina">${rotinaCard(auth.member?.role)}</div>
   <div class="game-grid">
     <section class="game-hero" aria-label="Patente atual">
       <div class="gh-top"><span class="gh-chip">Nível ${g.level} · ${g.rankIdx + 1}/${RANKS.length}</span><span class="gh-chip dark">${num(g.xp)} XP</span></div>
@@ -64,7 +65,14 @@ export function render() {
 
 export function mount(root) {
   const redesenhar = () => { const c = root.querySelector('#quests'); if (c) c.outerHTML = questsCard(); };
+  const redesenharRotina = () => { const c = root.querySelector('#rotina'); if (c) c.innerHTML = rotinaCard(auth.member?.role); };
   root.addEventListener('click', async (e) => {
+    const rt = e.target.closest('[data-rot]');
+    if (rt) {
+      if (rt.dataset.rot === 'editar') return rotinaDialog(redesenharRotina);
+      if (rt.dataset.rot === 'modelo') { usarModelo(rt.dataset.modelo); return redesenharRotina(); }
+      if (rt.dataset.rot === 'ics') return baixarICS(auth.member?.nome || '');
+    }
     const b = e.target.closest('[data-titulo]'); if (b) usarTitulo(b.dataset.titulo);
     const est = e.target.closest('[data-estudo]'); if (est) { est.disabled = true; await marcarEstudo(est.dataset.estudo); redesenhar(); }
     if (e.target.closest('[data-quiz]')) {

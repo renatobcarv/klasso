@@ -2749,3 +2749,38 @@ mark.mk-alerta { background: linear-gradient(transparent 12%, color-mix(in srgb,
 .gat-cuidado::before { content: "Cuidado: "; font-weight: 700; color: var(--mc-amarelo); }
 @media (max-width: 1000px) { .gat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .gat-grid { grid-template-columns: 1fr; } .gat-largo { grid-column: auto; } .cond-etapa { padding: 16px; } }
+
+/* Rotina individual (Meu Perfil) e "agora" no topo do Kit (2026-12-10) */
+.rt-agora { margin: 6px 0 0; font-size: 14px; color: var(--foreground); }
+.rt-agora b { color: var(--heading-strong); }
+.rt-agora span { color: var(--muted-foreground); }
+.rot-card { margin-bottom: 18px; }
+.rot-vazio { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.rot-vazio h2 { margin: 4px 0; }
+.rot-linha { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.rot-b { display: grid; grid-template-columns: 64px 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); background: color-mix(in srgb, var(--foreground) 2%, transparent); }
+.rot-b time { font: 800 18px/1 var(--font-sans); color: var(--heading-strong); }
+.rot-b time small { display: block; margin-top: 4px; font: 500 11.5px/1 var(--font-sans); color: var(--muted-foreground); }
+.rot-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--royal) 22%, transparent); color: var(--heading-strong); }
+.rot-ic svg { width: 18px; height: 18px; }
+.rot-b b { display: block; color: var(--heading-strong); font-size: 15px; }
+.rot-b small { color: var(--muted-foreground); font-size: 12.5px; }
+.rot-b em { font: 700 11px/1 var(--font-sans); font-style: normal; text-transform: uppercase; letter-spacing: .08em; padding: 6px 9px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); }
+.rot-ir { color: var(--muted-foreground); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; }
+.rot-ir:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--heading-strong); }
+.rot-b.agora { border-color: color-mix(in srgb, var(--royal) 70%, transparent); background: color-mix(in srgb, var(--royal) 20%, var(--card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--royal) 40%, transparent); }
+.rot-b.fora { opacity: .5; }
+.rot-ligacoes .rot-ic { background: color-mix(in srgb, var(--mc-verde) 26%, transparent); }
+.rot-post .rot-ic, .rot-pauta .rot-ic { background: color-mix(in srgb, var(--royal) 30%, transparent); }
+.rot-placar .rot-ic { background: color-mix(in srgb, var(--mc-amarelo) 26%, transparent); }
+/* Editor */
+.rte-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; }
+.rte-row { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.rte-top { display: grid; grid-template-columns: 110px 110px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.rte-dias { display: flex; flex-wrap: wrap; gap: 4px; }
+.rte-dias label { position: relative; }
+.rte-dias input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.rte-dias span { display: inline-block; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); font: 600 12px/1 var(--font-sans); color: var(--muted-foreground); }
+.rte-dias input:checked + span { background: var(--royal); border-color: var(--royal); color: var(--primary); }
+.rte-dias input:focus-visible + span { outline: 2px solid var(--royal); outline-offset: 2px; }
+@media (max-width: 560px) { .rte-top { grid-template-columns: 1fr 1fr auto; } .rte-top select { grid-column: 1 / -1; grid-row: 2; } .rot-b { grid-template-columns: 54px minmax(0, 1fr) auto; } .rot-ic { display: none; } }
