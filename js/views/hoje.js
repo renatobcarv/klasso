@@ -71,12 +71,33 @@ export function render() {
 
 function materialSec() {
   const cs = cursos();
-  if (!cs.length) return `<section class="card kit-col"><p class="hj-k">Material do curso</p><p class="muted">Nenhum curso cadastrado. ${gestor() ? 'Cadastre em Configurações › Cursos.' : 'Peça para a coordenação cadastrar.'}</p></section>`;
+  if (!cs.length) return `<section class="card kit-col kit-vazio"><p class="hj-k">Material do curso</p>
+    <h2>Cadastre o primeiro curso</h2>
+    <p class="muted">${gestor() ? 'Cada curso ganha cards com as respostas para a ligação (tempo, horário, parcelas, onde trabalhar), as objeções e o resumo para o WhatsApp. Enfermagem já vem preenchido com o modelo da página.' : 'Peça para a coordenação cadastrar os cursos.'}</p>
+    ${gestor() ? `<button type="button" class="btn primary" data-act="novo-curso">${ICON.plus} Cadastrar curso</button>` : ''}</section>`;
   if (!cs.some((c) => c.id === cursoSel)) cursoSel = cs[0].id;
   return `<section class="kit-col">
-    ${cs.length > 1 ? `<nav class="hj-cats kit-cursos" role="tablist" aria-label="Curso">${cs.map((c) => `<button type="button" role="tab" data-curso="${esc(c.id)}" aria-selected="${c.id === cursoSel}">${esc(c.nome)}</button>`).join('')}</nav>` : ''}
+    <nav class="hj-cats kit-cursos" role="tablist" aria-label="Curso">${cs.map((c) => `<button type="button" role="tab" data-curso="${esc(c.id)}" aria-selected="${c.id === cursoSel}">${esc(c.nome)}</button>`).join('')}${gestor() ? `<button type="button" class="kit-add" data-act="novo-curso">${ICON.plus} Curso</button><a class="kit-cfg" href="#config?aba=escola">Gerenciar cursos</a>` : ''}</nav>
     ${painelCurso(cursoSel, { editar: gestor() })}
   </section>`;
+}
+
+// Cadastro rápido de curso direto do Kit; ao salvar, abre o editor de material.
+function novoCurso(ctx) {
+  openDialog({
+    title: 'Novo curso',
+    fields: [
+      { name: 'nome', label: 'Nome do curso', required: true, full: true, hint: 'Ex.: Técnico em Enfermagem. Com "Enfermagem" no nome, o material já vem preenchido.' },
+      { name: 'preco', label: 'Valor da matrícula (R$)', type: 'number' },
+    ],
+    saveLabel: 'Cadastrar e montar material',
+    onSave: (d) => {
+      const id = uid('co_');
+      store.put('courses', { id, nome: d.nome, preco: d.preco, ativo: true });
+      cursoSel = id; toast('Curso cadastrado.'); ctx.refresh();
+      setTimeout(() => materialDialog(store.get('courses', id), () => ctx.refresh()), 0);
+    },
+  });
 }
 
 function editar(r, ctx) {
@@ -106,6 +127,7 @@ export function mount(root, ctx) {
     if (b.dataset.copiar) { const r = roteiros().find((x) => x.id === b.dataset.copiar); if (r) copyText(r.texto); return; }
     if (b.dataset.edit) return editar(roteiros().find((x) => x.id === b.dataset.edit), ctx);
     if (b.dataset.act === 'novo') return editar(null, ctx);
+    if (b.dataset.act === 'novo-curso') return novoCurso(ctx);
     if (b.dataset.act === 'tecmais') { import('../tecmais.js').then(({ ROTEIROS_TECMAIS }) => { const ids = new Set(ROTEIROS_TECMAIS.map((r) => r.id)); salvarTodos([...ROTEIROS_TECMAIS, ...roteiros().filter((r) => !ids.has(r.id))]); toast('Roteiro de Enfermagem carregado.'); ctx.refresh(); }); return; }
   });
   const inp = root.querySelector('[data-busca]');
