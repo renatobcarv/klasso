@@ -2613,3 +2613,32 @@ body { background: #000 radial-gradient(rgb(255 255 255 / .045) 1px, transparent
 .lead-pop .lp-a:hover { background: rgb(255 255 255 / .06); }
 :root[data-theme="light"] .mc { border-color: var(--border); }
 :root[data-theme="light"] .mc-tags span { background: var(--muted); }
+
+/* Kit de Vendas: material do curso em colagem (bento). Cards de tamanhos diferentes, o maior primeiro. (2026-12-10) */
+.kit-col { margin-bottom: 18px; }
+.kit-cursos { margin-bottom: 12px; }
+.kit-mat { padding: 22px; border-radius: 22px; background: var(--card); border: 1px solid var(--border); }
+.kit-mat .mc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; grid-auto-rows: minmax(120px, auto); gap: 12px; }
+.kit-mat .mc { border-radius: 18px; }
+/* Ritmo da colagem: 1º card grande (2x2), alguns largos, alguns altos. */
+.kit-mat .mc-colagem > .mc:nth-child(1) { grid-column: span 2; display: flex; flex-direction: column; justify-content: space-between; background: color-mix(in srgb, var(--royal) 22%, var(--card)); border-color: color-mix(in srgb, var(--royal) 55%, transparent); }
+.kit-mat .mc-colagem > .mc:nth-child(1) .mc-dest { font-size: clamp(34px, 4vw, 56px); line-height: 1; margin: 14px 0 10px; }
+.kit-mat .mc-colagem > .mc:nth-child(6n+4) { grid-column: span 2; }
+.kit-mat .mc-colagem > .mc:nth-child(6n+6) { grid-row: span 2; }
+.kit-mat .mc-colagem > .mc:nth-child(7n+9) { grid-column: span 2; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
+.kit-mat .mc:has(.mc-list) { grid-row: span 2; }
+.kit-mat .mc-grid.obj { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; }
+.kit-mat .mc-grid.obj > .mc:nth-child(4n+1) { grid-column: span 2; }
+.kit-mat .mc-preco .mc-dest { font-size: 18px; }
+.mc-parc { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.mc-parc li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 4%, transparent); }
+.mc-parc li span { color: var(--muted-foreground); font-size: 13px; }
+.mc-parc li b { font-size: 18px; }
+.mc-parc li small { grid-column: 1 / -1; color: var(--subtle-foreground); font-size: 12px; }
+@media (max-width: 1100px) { .kit-mat .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kit-mat .mc-grid.obj { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .kit-mat { padding: 16px; }
+  .kit-mat .mc-grid, .kit-mat .mc-grid.obj { grid-template-columns: 1fr; }
+  .kit-mat .mc-grid > .mc { grid-column: auto !important; grid-row: auto !important; }
+  .kit-mat .mc-colagem > .mc:nth-child(1) .mc-dest { font-size: 26px; }
+}

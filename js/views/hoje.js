@@ -1,5 +1,5 @@
-// Hoje: o kit do vendedor para o dia. Scripts de ligação, roteiros de WhatsApp e respostas a objeções,
-// com botão de copiar. A coordenação edita; o time usa. Ficam em settings.roteiros (todos leem, só gestão grava).
+// Kit de Vendas (rota "hoje"): o arsenal do vendedor. Material do curso em colagem (cards com as respostas,
+// tabela de preço, objeções, resumo para o WhatsApp) e scripts de ligação/WhatsApp com botão de copiar. A coordenação edita; o time usa. Ficam em settings.roteiros (todos leem, só gestão grava).
 
 import { store } from '../store.js';
 import { esc, uid } from '../util.js';
@@ -7,6 +7,7 @@ import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
 import { metas } from './placar.js';
+import { painelCurso, mensagemCurso, materialDialog, material, precosCurso } from '../material.js';
 
 export const CATS = [
   ['abertura', 'Abertura da ligação'],
@@ -32,6 +33,10 @@ export const PADRAO = [
 
 let cat = 'abertura';
 let busca = '';
+let cursoSel = null;
+// Ordem: curso com material, depois só com tabela de preço, depois vazio.
+const temKit = (c) => (material(c.id) ? 0 : precosCurso(c.id).length ? 1 : 2);
+const cursos = () => store.all('courses').filter((c) => c.ativo !== false).sort((a, b) => temKit(a) - temKit(b) || String(a.nome).localeCompare(String(b.nome)));
 const gestor = () => isFull(auth.member?.role || null);
 export function roteiros() {
   const r = store.settings().roteiros;
@@ -43,7 +48,7 @@ function topo() {
   const m = metas();
   return `<section class="card hj-meta"><div><p class="hj-k">Sua meta de hoje</p>
       <h2>${m.ligacoes} ligações · ${m.atencao} com atenção · ${m.matriculas} matrícula${m.matriculas === 1 ? '' : 's'}</h2>
-      <p class="muted">Use os scripts abaixo e lance cada ligação no placar na hora.</p></div>
+      <p class="muted">Material do curso e scripts abaixo. Lance cada ligação no placar na hora.</p></div>
     <a class="btn primary" href="#placar">Abrir o placar ${ICON.arrow}</a></section>`;
 }
 
@@ -51,7 +56,7 @@ export function render() {
   const lista = roteiros();
   const q = busca.trim().toLowerCase();
   const vis = lista.filter((r) => (q ? (r.titulo + ' ' + r.texto).toLowerCase().includes(q) : r.cat === cat));
-  return topo() + `<section class="card hj-kit">
+  return topo() + materialSec() + `<section class="card hj-kit">
     <header class="card-head"><div><p class="hj-k">Kit de vendas</p><h2>Scripts e roteiros</h2></div>
       ${gestor() ? `<div class="row-actions">${lista.some((r) => r.id.startsWith('tm-')) ? '' : '<button class="btn sm ghost" data-act="tecmais">Carregar roteiro TEC Mais</button>'}<button class="btn sm" data-act="novo">${ICON.plus} Novo roteiro</button></div>` : ''}</header>
     <input class="hj-busca" type="search" placeholder="Buscar: caro, pensar, fechamento…" value="${esc(busca)}" data-busca aria-label="Buscar roteiro">
@@ -61,6 +66,16 @@ export function render() {
       <p>${esc(r.texto).replace(/\[([^\]]+)\]/g, '<mark>[$1]</mark>').replace(/\n/g, '<br>')}</p>
       <button class="btn sm" data-copiar="${esc(r.id)}">${ICON.copy} Copiar</button></article>`).join('') : '<p class="muted">Nada aqui ainda.</p>'}</div>
     <p class="hint">O que está entre [colchetes] você troca na hora pelo nome, curso e data.</p>
+  </section>`;
+}
+
+function materialSec() {
+  const cs = cursos();
+  if (!cs.length) return `<section class="card kit-col"><p class="hj-k">Material do curso</p><p class="muted">Nenhum curso cadastrado. ${gestor() ? 'Cadastre em Configurações › Cursos.' : 'Peça para a coordenação cadastrar.'}</p></section>`;
+  if (!cs.some((c) => c.id === cursoSel)) cursoSel = cs[0].id;
+  return `<section class="kit-col">
+    ${cs.length > 1 ? `<nav class="hj-cats kit-cursos" role="tablist" aria-label="Curso">${cs.map((c) => `<button type="button" role="tab" data-curso="${esc(c.id)}" aria-selected="${c.id === cursoSel}">${esc(c.nome)}</button>`).join('')}</nav>` : ''}
+    ${painelCurso(cursoSel, { editar: gestor() })}
   </section>`;
 }
 
@@ -84,6 +99,9 @@ function editar(r, ctx) {
 export function mount(root, ctx) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.curso) { cursoSel = b.dataset.curso; return ctx.refresh(); }
+    if (b.dataset.copiarCurso) { const t = mensagemCurso(b.dataset.copiarCurso); return t ? copyText(t, b) : toast('Este curso ainda não tem resumo.', 'warn'); }
+    if (b.dataset.material) return materialDialog(store.get('courses', b.dataset.material), () => ctx.refresh());
     if (b.dataset.cat) { cat = b.dataset.cat; return ctx.refresh(); }
     if (b.dataset.copiar) { const r = roteiros().find((x) => x.id === b.dataset.copiar); if (r) copyText(r.texto); return; }
     if (b.dataset.edit) return editar(roteiros().find((x) => x.id === b.dataset.edit), ctx);

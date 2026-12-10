@@ -29,9 +29,9 @@ import * as conversas from './views/conversas.js';
 import * as placar from './views/placar.js';
 
 const ALL_VIEWS = [
-  // Menu organizado pelo trabalho (Vender, Divulgar, Gerir), não pelo módulo. "Hoje" é a tela inicial.
+  // Menu organizado pelo trabalho (Vender, Divulgar, Gerir), não pelo módulo. "Kit de Vendas" (rota hoje) é a tela inicial.
   { id: 'placar', label: 'Placar do dia', title: ['Placar', 'do', '*dia'], kicker: 'Metas diárias do time', mod: placar, group: '', noPeriod: true },
-  { id: 'hoje', label: 'Hoje', title: ['Kit de', '*vendas'], kicker: 'Scripts e roteiros do dia', mod: hoje, group: '', noPeriod: true },
+  { id: 'hoje', label: 'Kit de Vendas', title: ['Kit de', '*vendas'], kicker: 'Material do curso, preços e scripts', mod: hoje, group: '', noPeriod: true },
   { id: 'conversas', label: 'Conversas', title: ['*Conversas'], kicker: 'WhatsApp da escola', mod: conversas, group: 'Vender', noPeriod: true, oculto: true },
   { id: 'funil', label: 'Funil', title: ['Funil', '*comercial'], kicker: 'Do WhatsApp à matrícula', mod: funil, group: 'Vender', oculto: true },
   { id: 'matriculas', label: 'Matrículas', title: ['*Matrículas'], kicker: 'Quem comprou', mod: matriculas, group: 'Vender', oculto: true },
@@ -44,7 +44,7 @@ const ALL_VIEWS = [
   { id: 'metas', label: 'Metas', title: ['Metas', 'e', '*estratégias'], kicker: 'Direção', mod: metas, group: 'Gerir', noPeriod: true, oculto: true },
   { id: 'relatorios', label: 'Relatórios', title: ['*Relatórios', 'gerenciais'], kicker: 'Prestação de contas', mod: relatorios, group: 'Gerir', oculto: true },
   { id: 'time', label: 'Time', title: ['Seu', '*time'], kicker: 'Quem faz acontecer', mod: time, group: 'Equipe', noPeriod: true },
-  { id: 'arsenal', label: 'Meu Arsenal', title: ['Meu', '*Arsenal'], kicker: 'Patente, conquistas e títulos', mod: arsenal, group: 'Equipe', noPeriod: true },
+  { id: 'arsenal', label: 'Meu Perfil', title: ['Meu', '*Perfil'], kicker: 'Patente, conquistas e títulos', mod: arsenal, group: 'Equipe', noPeriod: true },
   { id: 'chat', label: 'Chat', title: ['Chat do', '*time'], kicker: 'Conversa da equipe', mod: chat, group: 'Equipe', noPeriod: true },
   { id: 'config', label: 'Configurações', title: ['*Configurações'], kicker: 'Sistema', mod: config, group: 'Sistema', noPeriod: true },
 ];
@@ -202,7 +202,7 @@ function navHTML() {
     + (abertos.includes('Sistema') ? grupo('Sistema') : '');
   const porPapel = { social: ['placar', 'pauta', 'calendario', 'chat'], sales: ['placar', 'hoje', 'time', 'chat'], support: ['placar', 'hoje', 'time', 'chat'] };
   const atalhos = (porPapel[auth.member?.role] || ['placar', 'hoje', 'time', 'chat']).filter((id) => VIEWS.some((v) => v.id === id)).slice(0, 4);
-  const nomeCurto = (id) => ({ placar: 'Placar', time: 'Time', metas: 'Metas', arsenal: 'Arsenal', hoje: 'Hoje', conversas: 'Conversas', funil: 'Funil', matriculas: 'Matrículas', painel: 'Números', pauta: 'Pauta', calendario: 'Agenda', chat: 'Chat' }[id] || id);
+  const nomeCurto = (id) => ({ placar: 'Placar', time: 'Time', metas: 'Metas', arsenal: 'Perfil', hoje: 'Kit', conversas: 'Conversas', funil: 'Funil', matriculas: 'Matrículas', painel: 'Números', pauta: 'Pauta', calendario: 'Agenda', chat: 'Chat' }[id] || id);
   $('#bottom-nav').innerHTML = atalhos.map((id) => `<a href="#${id}" data-view="${id}">${ICON[id] || ICON.painel}<span>${nomeCurto(id)}</span></a>`).join('') + `<button type="button" id="bn-menu">${ICON.menu}<span>Menu</span></button>`;
   $('#bn-menu').addEventListener('click', () => $('#app').classList.toggle('nav-open'));
 }
