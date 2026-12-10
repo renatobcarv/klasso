@@ -2684,3 +2684,68 @@ mark.mk-alerta { background: linear-gradient(transparent 12%, color-mix(in srgb,
 .mk-bar button { font: 500 12.5px/1 var(--font-sans); color: var(--foreground); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
 .mk-bar button:hover { border-color: color-mix(in srgb, var(--royal) 60%, transparent); }
 .mk-bar button .mk { padding: 0 .2em; }
+
+/* Kit de Vendas: abas, prova social, comparativo, condução e gatilhos (2026-12-10) */
+.kit-abas { display: flex; gap: 4px; padding: 4px; margin: 0 0 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
+.kit-abas button { flex: 1 0 auto; font: 600 13.5px/1 var(--font-sans); color: var(--muted-foreground); background: none; border: 0; border-radius: 10px; padding: 11px 14px; cursor: pointer; white-space: nowrap; }
+.kit-abas button[aria-selected="true"] { background: var(--royal); color: var(--primary); }
+.mk-var { background: transparent; color: var(--heading-strong); border: 1px dashed color-mix(in srgb, var(--foreground) 35%, transparent); border-radius: 5px; padding: 0 .2em; }
+/* Depoimento */
+.mc-deps { display: grid; gap: 12px; }
+.mc-dep { margin: 0; padding: 22px 24px; border-radius: 18px; background: color-mix(in srgb, var(--royal) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--royal) 45%, transparent); position: relative; }
+.mc-dep::before { content: "“"; position: absolute; top: -6px; left: 16px; font: 700 72px/1 var(--font-serif, serif); color: color-mix(in srgb, var(--royal) 70%, transparent); }
+.mc-dep blockquote { margin: 14px 0 12px; font: 400 17px/1.55 var(--font-serif, serif); color: var(--heading-strong); }
+.mc-dep figcaption { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; color: var(--muted-foreground); }
+.mc-dep figcaption b { color: var(--heading-strong); font-size: 14px; }
+/* Comparativo */
+.mc-cmp { display: grid; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.cmp-row { display: grid; grid-template-columns: minmax(150px, 1.2fr) repeat(calc(var(--cols)), minmax(0, 1fr)); }
+.cmp-row + .cmp-row { border-top: 1px solid var(--border); }
+.cmp-row > span { padding: 12px 14px; font-size: 13.5px; line-height: 1.35; color: var(--foreground); }
+.cmp-row > span[role="rowheader"] { color: var(--muted-foreground); font-weight: 600; }
+.cmp-head > span { font: 700 12px/1.2 var(--font-sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+.cmp-row > .cmp-nos { background: color-mix(in srgb, var(--royal) 22%, transparent); color: var(--heading-strong); font-weight: 700; }
+.cmp-head > .cmp-nos { background: var(--royal); color: var(--primary); }
+@media (max-width: 640px) {
+  .cmp-head { display: none; }
+  .cmp-row { grid-template-columns: 1fr; padding: 10px 0; }
+  .cmp-row > span { padding: 4px 14px; }
+  .cmp-row > span[role="cell"]::before { content: attr(data-col) ": "; color: var(--muted-foreground); font-weight: 500; }
+}
+/* Condução da venda */
+.kit-cond-head { margin: 0 0 16px; }
+.kit-cond-head h2 { margin: 4px 0 6px; }
+.cond-trilha { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.cond-etapa { padding: 20px; border-radius: 20px; background: var(--card); border: 1px solid var(--border); }
+.cond-etapa > header { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.cond-n { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--royal); color: var(--primary); font: 800 18px/1 var(--font-sans); }
+.cond-etapa[data-fase="Fim"] .cond-n { background: var(--primary); color: var(--primary-foreground); }
+.cond-fase { margin: 0; font: 700 11px/1 var(--font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-foreground); }
+.cond-etapa h3 { margin: 4px 0 2px; font-size: 19px; }
+.cond-meta { margin: 0; font-size: 13.5px; color: var(--muted-foreground); }
+.cond-frases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.cond-f { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--foreground) 3%, transparent); border: 1px solid var(--border); }
+.cond-f .btn { align-self: flex-start; margin-top: auto; }
+.cond-tipo { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cond-tipo span { font: 700 11px/1 var(--font-sans); text-transform: uppercase; letter-spacing: .08em; padding: 5px 8px; border-radius: 6px; background: color-mix(in srgb, var(--royal) 30%, transparent); color: var(--heading-strong); }
+.cond-pergunta .cond-tipo span { background: color-mix(in srgb, var(--mc-verde) 28%, transparent); }
+.cond-dica .cond-tipo span { background: color-mix(in srgb, var(--mc-amarelo) 28%, transparent); }
+.cond-tipo em { font: 500 12px/1 var(--font-sans); font-style: normal; color: var(--muted-foreground); }
+.cond-txt { margin: 0; font: 500 15px/1.5 var(--font-sans); color: var(--heading-strong); }
+.cond-dica { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted-foreground); padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--mc-amarelo) 60%, transparent); }
+.cond-f.cond-dica { background: color-mix(in srgb, var(--mc-amarelo) 7%, transparent); border-style: dashed; }
+/* Gatilhos */
+.gat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; grid-auto-flow: row dense; }
+.gat { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); }
+.gat-largo { grid-column: span 2; background: color-mix(in srgb, var(--royal) 14%, var(--card)); border-color: color-mix(in srgb, var(--royal) 40%, transparent); }
+.gat header { display: flex; gap: 10px; align-items: center; }
+.gat h3 { margin: 0; font-size: 17px; }
+.gat small { color: var(--muted-foreground); font-size: 12px; }
+.gat-ideia { margin: 0; font-size: 14px; color: var(--foreground); }
+.gat-quando { margin: 0; font-size: 13px; color: var(--muted-foreground); }
+.gat-quando b { color: var(--heading-strong); }
+.gat-frase { margin: 4px 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--foreground) 4%, transparent); border-left: 3px solid var(--royal); font: 500 14.5px/1.5 var(--font-sans); color: var(--heading-strong); }
+.gat-cuidado { margin: 0; font-size: 12.5px; color: var(--muted-foreground); }
+.gat-cuidado::before { content: "Cuidado: "; font-weight: 700; color: var(--mc-amarelo); }
+@media (max-width: 1000px) { .gat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .gat-grid { grid-template-columns: 1fr; } .gat-largo { grid-column: auto; } .cond-etapa { padding: 16px; } }

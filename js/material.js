@@ -51,6 +51,34 @@ export function ligarMarcacao(raiz) {
 /** Ícones que o card pode usar (nome → rótulo no editor). */
 export const ICONES = { relogio: 'Tempo', lua: 'Horário', dinheiro: 'Valores', mao: 'Prática', livro: 'Grade', maleta: 'Trabalho', salario: 'Salário', presente: 'Bônus', diploma: 'Diploma', pessoa: 'Para quem', pino: 'Endereço', check: 'Geral' };
 
+// Comparativo das páginas dos cursos técnicos TEC Mais (igual nos três). Primeira coluna = o curso.
+const comparaTec = (curso) => ({
+  colunas: [curso, 'Faculdade', 'Curso livre'],
+  linhas: [
+    ['Tempo até a profissão', '24 meses, à noite', '4 a 5 anos', 'Semanas'],
+    ['Habilita para exercer a profissão', 'Sim, com diploma técnico', 'Sim, como bacharel', 'Não'],
+    ['Foco', 'Prática do dia a dia', 'Teoria e gestão', 'Um tema pontual'],
+    ['Dá para trabalhar enquanto estuda', 'Sim, aulas noturnas', 'Depende', 'Sim'],
+  ],
+});
+// Objeções que todo curso técnico ouve. Respostas com pergunta: quem pergunta conduz (Voss, SPIN).
+const OBJ_TEC = [
+  { p: 'Está caro.', r: '**Entendo.** Tirando o valor, o curso faz sentido pra você? [Se sim] Então vamos achar o jeito de caber: ==o que pesa mais, a matrícula ou a parcela?==' },
+  { p: 'Vou pensar.', r: 'Claro, é uma decisão importante. Pra eu te ajudar a pensar: ==o que ainda está pesando mais==, o horário, o valor ou outra coisa?' },
+  { p: 'Preciso falar com meu marido / minha família.', r: 'Faz sentido. Da sua parte, você quer fazer? [Se sim] Que tal uma ligação rápida com ele(a) junto, ==pra eu tirar as dúvidas dos dois?==' },
+  { p: 'Vou deixar pro ano que vem.', r: 'O que muda até lá? [Ouça] Daqui a 24 meses você vai estar 24 meses à frente de qualquer jeito. ++A pergunta é se vai estar com o diploma na mão.++' },
+  { p: 'Outra escola é mais barata.', r: 'Vale comparar o pacote inteiro: ==credenciamento CEE/MEC==, prática em laboratório, kit do estudante e o valor total até a formatura. Quer que eu te mande os nossos pra você comparar?' },
+  { p: 'Tenho medo de não dar conta.', r: 'Parece que você já teve uma experiência difícil com estudo. [Espere] A turma é noturna e caminha junto até a formatura. ++Muita gente que achou que não ia dar conta hoje está formada.++' },
+  { p: 'Não tenho o dinheiro da matrícula agora.', r: 'Quando seria viável começar sem apertar o essencial? [Ouça] Vale ver na tabela se a condição especial (matrícula menor) vale pra esta turma.' },
+];
+const OBJ_LIVRE = [
+  { p: 'Vou pensar.', r: 'Claro. Pra eu te ajudar: ==o que ainda está pesando mais==, a data, o valor ou outra coisa?' },
+  { p: 'Preciso ver com alguém.', r: 'Faz sentido. Da sua parte, você quer fazer? Te mando o resumo agora pra você mostrar, e eu te ligo [dia] pra fechar. ==Fica bom?==' },
+];
+const DAISE = { nome: 'Daíse Campos', papel: 'Técnica em Enfermagem, formada pela TEC Mais', texto: 'Me formar no curso de Técnico em Enfermagem é um grande passo na minha vida, pois não foi fácil. Não é fácil cuidar de casa, filhos, trabalhar fora e ainda estudar, mas eu consegui. Tive apoio de todos pra não trancar o curso, e assim eu venci, me formei, e em pouco tempo já tinha meu diploma e meu tão sonhado COREN em mãos!' };
+const tecnico = (m, curso, depoimentos = []) => ({ ...m, comparativo: comparaTec(curso), depoimentos, objecoes: [...m.objecoes, ...OBJ_TEC] });
+const livre = (m) => ({ ...m, objecoes: [...m.objecoes, ...OBJ_LIVRE] });
+
 // Fonte: https://colegioexito.com.br/tec-mais/enfermagem (lido em 10/12/2026).
 const ENFERMAGEM = {
   modelo: 'enfermagem-tecmais',
@@ -243,11 +271,11 @@ Quer que eu te passe o valor e a data da próxima turma?`,
 
 // Mais específico primeiro: "Administração de Medicamentos Injetáveis" não pode cair no técnico em Administração.
 export const MODELOS = [
-  { id: INJETAVEIS.modelo, nome: 'Injetáveis (página TEC Mais)', casa: (n) => norm(n).includes('injeta'), dados: INJETAVEIS },
-  { id: APH.modelo, nome: 'APH (página TEC Mais)', casa: (n) => /\baph\b|pre.?hospitalar/.test(norm(n)), dados: APH },
-  { id: ENFERMAGEM.modelo, nome: 'Técnico em Enfermagem (página TEC Mais)', casa: (n) => norm(n).includes('enfermagem'), dados: ENFERMAGEM },
-  { id: SEGURANCA.modelo, nome: 'Técnico em Segurança do Trabalho (página TEC Mais)', casa: (n) => norm(n).includes('seguranca'), dados: SEGURANCA },
-  { id: ADMINISTRACAO.modelo, nome: 'Técnico em Administração (página TEC Mais)', casa: (n) => norm(n).includes('administracao'), dados: ADMINISTRACAO },
+  { id: INJETAVEIS.modelo, nome: 'Injetáveis (página TEC Mais)', casa: (n) => norm(n).includes('injeta'), dados: livre(INJETAVEIS) },
+  { id: APH.modelo, nome: 'APH (página TEC Mais)', casa: (n) => /\baph\b|pre.?hospitalar/.test(norm(n)), dados: livre(APH) },
+  { id: ENFERMAGEM.modelo, nome: 'Técnico em Enfermagem (página TEC Mais)', casa: (n) => norm(n).includes('enfermagem'), dados: tecnico(ENFERMAGEM, 'Técnico em Enfermagem', [DAISE]) },
+  { id: SEGURANCA.modelo, nome: 'Técnico em Segurança do Trabalho (página TEC Mais)', casa: (n) => norm(n).includes('seguranca'), dados: tecnico(SEGURANCA, 'Técnico em Segurança do Trabalho') },
+  { id: ADMINISTRACAO.modelo, nome: 'Técnico em Administração (página TEC Mais)', casa: (n) => norm(n).includes('administracao'), dados: tecnico(ADMINISTRACAO, 'Técnico em Administração') },
 ];
 // Curso sem modelo começa com as perguntas que todo lead faz, em branco.
 const PERGUNTAS_BASE = [
@@ -297,6 +325,17 @@ function cardHTML(c, cursoId) {
   </article>`;
 }
 
+// Depoimentos (prova social) e comparativo (contraste): blocos entre os cards e as objeções.
+function provaHTML(m) {
+  const deps = (m?.depoimentos || []).filter((d) => d.texto);
+  const cmp = m?.comparativo?.linhas?.length ? m.comparativo : null;
+  return (deps.length ? `<h4 class="mt-sub">Quem já fez</h4><div class="mc-deps">${deps.map((d) => `<figure class="mc-dep"><blockquote>${marcar(d.texto)}</blockquote><figcaption><b>${esc(d.nome || '')}</b>${d.papel ? `<span>${esc(d.papel)}</span>` : ''}</figcaption></figure>`).join('')}</div>` : '')
+    + (cmp ? `<h4 class="mt-sub">Compare</h4><div class="mc-cmp" role="table" style="--cols:${cmp.colunas.length}">
+      <div class="cmp-row cmp-head" role="row"><span role="columnheader"></span>${cmp.colunas.map((c, i) => `<span role="columnheader"${i ? '' : ' class="cmp-nos"'}>${esc(c)}</span>`).join('')}</div>
+      ${cmp.linhas.map(([rot, ...vs]) => `<div class="cmp-row" role="row"><span role="rowheader">${esc(rot)}</span>${vs.map((v, i) => `<span role="cell"${i ? '' : ' class="cmp-nos"'} data-col="${esc(cmp.colunas[i] || '')}">${marcar(v)}</span>`).join('')}</div>`).join('')}
+    </div>` : '');
+}
+
 /** Painel do modo ligação: grade de cards com as respostas, depois as objeções. */
 export function painelMaterial(l) {
   const m = material(l.cursoId);
@@ -314,6 +353,7 @@ export function painelMaterial(l) {
     </header>
     ${m.alerta ? `<p class="mt-alerta">${marcar(m.alerta)}</p>` : ''}
     <div class="mc-grid">${(m.cards || []).map((c) => cardHTML(c, l.cursoId)).join('')}</div>
+    ${provaHTML(m)}
     ${m.objecoes?.length ? `<h4 class="mt-sub">Se o lead disser…</h4><div class="mc-grid obj">${m.objecoes.map((o) => `<article class="mc mc-obj"><h4>“${esc(o.p)}”</h4><p class="mc-det">${marcar(o.r)}</p></article>`).join('')}</div>` : ''}
   </section>`;
 }
@@ -368,6 +408,7 @@ export function painelCurso(cursoId, { editar = false } = {}) {
     </header>
     ${m?.alerta ? `<p class="mt-alerta">${marcar(m.alerta)}</p>` : ''}
     ${pecas.length ? `<div class="mc-grid mc-colagem">${pecas.join('')}</div>` : ''}
+    ${provaHTML(m)}
     ${m?.objecoes?.length ? `<h4 class="mt-sub">Se o lead disser…</h4><div class="mc-grid obj">${m.objecoes.map((o) => `<article class="mc mc-obj"><h4>“${esc(o.p)}”</h4><p class="mc-det">${marcar(o.r)}</p></article>`).join('')}</div>` : ''}
   </section>`;
 }
@@ -380,6 +421,10 @@ export function copiarMaterial(leadId, el) {
 
 const linhas = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean);
 const objTexto = (os) => (os || []).map((o) => `${o.p}\n${o.r}`).join('\n\n');
+const depTexto = (ds) => (ds || []).map((d) => `${d.texto}\n— ${d.nome}${d.papel ? ', ' + d.papel : ''}`).join('\n\n');
+const depLer = (t) => String(t || '').split(/\n\s*\n/).map((b) => linhas(b)).filter((b) => b.length).map((ls) => { const ult = ls[ls.length - 1]; const assina = /^[—-]/.test(ult) ? ls.pop().replace(/^[—-]\s*/, '') : ''; const [nome, ...papel] = assina.split(','); return { texto: ls.join(' '), nome: (nome || '').trim(), papel: papel.join(',').trim() }; });
+const cmpTexto = (c) => (c?.linhas?.length ? [['Critério', ...c.colunas], ...c.linhas].map((l) => l.join(' | ')).join('\n') : '');
+const cmpLer = (t) => { const ls = linhas(t).map((l) => l.split('|').map((x) => x.trim())); if (ls.length < 2) return null; const [[, ...colunas], ...linhas_] = ls; return { colunas, linhas: linhas_.map((l) => l.slice(0, colunas.length + 1)) }; };
 const objLer = (t) => String(t || '').split(/\n\s*\n/).map((b) => linhas(b)).filter((b) => b.length).map(([p, ...r]) => ({ p, r: r.join(' ') }));
 
 /** Editor do material: cards (ícone, pergunta, resposta em destaque, detalhe), objeções e mensagem. */
@@ -410,6 +455,9 @@ export function materialDialog(curso, onSaved) {
       { name: 'chamada', label: 'O curso em uma frase', type: 'textarea', rows: 2, value: atual.chamada, full: true },
       { name: 'alerta', label: 'Cuidado na ligação (o que não prometer)', value: atual.alerta, full: true },
       { name: 'link', label: 'Link da página do curso', value: atual.link, full: true },
+      { type: 'section', label: 'Prova social e comparativo' },
+      { name: 'depoimentos', label: 'Depoimentos: o texto, e na última linha "— Nome, quem é". Linha em branco entre um e outro', type: 'textarea', rows: 5, value: depTexto(atual.depoimentos), full: true },
+      { name: 'comparativo', label: 'Comparativo: uma linha por critério, colunas separadas por |. A primeira linha é o cabeçalho', type: 'textarea', rows: 5, value: cmpTexto(atual.comparativo), full: true },
       { type: 'section', label: 'Objeções' },
       { name: 'objecoes', label: 'Frase do lead na primeira linha, resposta embaixo, linha em branco entre elas', type: 'textarea', rows: 7, value: objTexto(atual.objecoes), full: true },
       { type: 'section', label: 'Mensagem de resumo' },
@@ -430,7 +478,7 @@ export function materialDialog(curso, onSaved) {
         else if (b.hasAttribute('data-modelo') && mod) {
           const x = mod.dados; cards = x.cards.map((c) => ({ ...c })); pintar();
           const set = (n, v) => { const el = f.querySelector(`[name="${n}"]`); if (el) el.value = v; };
-          set('chamada', x.chamada); set('alerta', x.alerta); set('link', x.link); set('objecoes', objTexto(x.objecoes)); set('mensagem', x.mensagem);
+          set('chamada', x.chamada); set('alerta', x.alerta); set('link', x.link); set('objecoes', objTexto(x.objecoes)); set('depoimentos', depTexto(x.depoimentos)); set('comparativo', cmpTexto(x.comparativo)); set('mensagem', x.mensagem);
           toast('Modelo aplicado. Preencha o card de valores e salve.');
         }
       });
@@ -442,7 +490,7 @@ export function materialDialog(curso, onSaved) {
       if (store.bloqueado?.('courses')) return false;
       const m = { chamada: d.chamada.trim(), alerta: d.alerta.trim(), link: d.link.trim(),
         cards: cards.filter((c) => c.titulo || c.destaque || c.detalhe).map(({ cor, ...c }) => ({ ...c, titulo: c.titulo || 'Sem título', ...(cor ? { cor } : {}) })),
-        objecoes: objLer(d.objecoes), mensagem: d.mensagem.trim(), atualizadoEm: new Date().toISOString() };
+        objecoes: objLer(d.objecoes), depoimentos: depLer(d.depoimentos), comparativo: cmpLer(d.comparativo), mensagem: d.mensagem.trim(), atualizadoEm: new Date().toISOString() };
       store.put('courses', { ...store.get('courses', curso.id), material: m });
       toast('Material de ' + curso.nome + ' salvo para todo o time.');
       onSaved?.();

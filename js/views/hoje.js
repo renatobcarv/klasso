@@ -7,6 +7,7 @@ import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
 import { metas } from './placar.js';
+import { ETAPAS, GATILHOS, FONTES } from '../conducao.js';
 import { painelCurso, mensagemCurso, materialDialog, material, precosCurso, marcar, paraWhats, barraMarcacao, ligarMarcacao } from '../material.js';
 
 export const CATS = [
@@ -34,6 +35,8 @@ export const PADRAO = [
 let cat = 'abertura';
 let busca = '';
 let cursoSel = null;
+let aba = 'curso';
+const ABAS = [['curso', 'Material do curso'], ['conducao', 'Condução da venda'], ['gatilhos', 'Gatilhos que vendem'], ['scripts', 'Scripts']];
 // Ordem: curso com material, depois só com tabela de preço, depois vazio.
 const temKit = (c) => (material(c.id) ? 0 : precosCurso(c.id).length ? 1 : 2);
 const cursos = () => store.all('courses').filter((c) => c.ativo !== false).sort((a, b) => temKit(a) - temKit(b) || String(a.nome).localeCompare(String(b.nome)));
@@ -56,7 +59,11 @@ export function render() {
   const lista = roteiros();
   const q = busca.trim().toLowerCase();
   const vis = lista.filter((r) => (q ? (r.titulo + ' ' + r.texto).toLowerCase().includes(q) : r.cat === cat));
-  return topo() + materialSec() + `<section class="card hj-kit">
+  const nav = `<nav class="kit-abas" role="tablist" aria-label="Kit de vendas">${ABAS.map(([id, nome]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${id === aba}">${nome}</button>`).join('')}</nav>`;
+  if (aba === 'curso') return topo() + nav + materialSec();
+  if (aba === 'conducao') return topo() + nav + conducaoSec();
+  if (aba === 'gatilhos') return topo() + nav + gatilhosSec();
+  return topo() + nav + `<section class="card hj-kit">
     <header class="card-head"><div><p class="hj-k">Kit de vendas</p><h2>Scripts e roteiros</h2></div>
       ${gestor() ? `<div class="row-actions">${lista.some((r) => r.id.startsWith('tm-')) ? '' : '<button class="btn sm ghost" data-act="tecmais">Carregar roteiro TEC Mais</button>'}<button class="btn sm" data-act="novo">${ICON.plus} Novo roteiro</button></div>` : ''}</header>
     <input class="hj-busca" type="search" placeholder="Buscar: caro, pensar, fechamento…" value="${esc(busca)}" data-busca aria-label="Buscar roteiro">
@@ -68,6 +75,38 @@ export function render() {
     <p class="hint">O que está entre [colchetes] você troca na hora pelo nome, curso e data.</p>
   </section>`;
 }
+
+// Condução da venda: Início, Meio e Fim, com as frases e perguntas que levam até a matrícula.
+const TIPO = { pergunta: 'Pergunta', frase: 'Fale', dica: 'Dica' };
+function conducaoSec() {
+  return `<section class="kit-cond">
+    <header class="kit-cond-head"><p class="hj-k">Condução da venda</p><h2>Do "alô" à matrícula</h2>
+      <p class="muted">Quem pergunta conduz. Siga as etapas na ordem; as frases com [colchetes] você completa na hora.</p></header>
+    <ol class="cond-trilha">${ETAPAS.map((e, i) => `<li class="cond-etapa" data-fase="${esc(e.fase)}">
+      <header><span class="cond-n">${i + 1}</span><div><p class="cond-fase">${esc(e.fase)}</p><h3>${esc(e.titulo)}</h3><p class="cond-meta">${marcar(e.meta)}</p></div></header>
+      <div class="cond-frases">${e.frases.map((f, j) => `<article class="cond-f cond-${f.tipo}">
+        <p class="cond-tipo"><span>${TIPO[f.tipo] || ''}</span>${f.gatilho ? `<em>${esc(f.gatilho)}</em>` : ''}</p>
+        <p class="cond-txt">${varChip(marcar(f.texto))}</p>
+        ${f.dica ? `<p class="cond-dica">${marcar(f.dica)}</p>` : ''}
+        ${f.tipo === 'dica' ? '' : `<button type="button" class="btn sm ghost" data-copiar-frase="${i}.${j}">${ICON.copy} Copiar</button>`}
+      </article>`).join('')}</div></li>`).join('')}</ol>
+  </section>`;
+}
+function gatilhosSec() {
+  return `<section class="kit-gat">
+    <header class="kit-cond-head"><p class="hj-k">Gatilhos que vendem</p><h2>Por que a pessoa diz "sim"</h2>
+      <p class="muted">Cada gatilho com a hora certa de usar, uma frase pronta e o limite ético. Gatilho inventado vende uma vez e queima a escola.</p></header>
+    <div class="gat-grid">${GATILHOS.map((g, i) => `<article class="gat${i % 5 === 0 ? ' gat-largo' : ''}">
+      <header><span class="mc-ic">${ICON[g.icone] || ICON.check}</span><div><h3>${esc(g.nome)}</h3><small>${esc(g.fonte)}</small></div></header>
+      <p class="gat-ideia">${marcar(g.ideia)}</p>
+      <p class="gat-quando"><b>Quando:</b> ${marcar(g.quando)}</p>
+      <blockquote class="gat-frase">${varChip(marcar(g.frase))}</blockquote>
+      <p class="gat-cuidado">${marcar(g.cuidado)}</p>
+    </article>`).join('')}</div>
+    <p class="hint">Base: ${FONTES.map(esc).join(' · ')}.</p>
+  </section>`;
+}
+const varChip = (h) => h.replace(/\[([^\]]+)\]/g, '<mark class="mk-var">[$1]</mark>');
 
 function materialSec() {
   const cs = cursos();
@@ -122,6 +161,8 @@ function editar(r, ctx) {
 export function mount(root, ctx) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.aba) { aba = b.dataset.aba; return ctx.refresh(); }
+    if (b.dataset.copiarFrase) { const [i, j] = b.dataset.copiarFrase.split('.').map(Number); const f = ETAPAS[i]?.frases[j]; if (f) copyText(paraWhats(f.texto), b); return; }
     if (b.dataset.curso) { cursoSel = b.dataset.curso; return ctx.refresh(); }
     if (b.dataset.copiarCurso) { const t = mensagemCurso(b.dataset.copiarCurso); return t ? copyText(t, b) : toast('Este curso ainda não tem resumo.', 'warn'); }
     if (b.dataset.material) return materialDialog(store.get('courses', b.dataset.material), () => ctx.refresh());
