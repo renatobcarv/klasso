@@ -120,6 +120,60 @@ export function painelMaterial(l) {
   </section>`;
 }
 
+// Tabela de preço do curso (Configurações › Produtos): os produtos ligados ao curso ou com o nome dele.
+const PALAVRAS_FRACAS = new Set(['tecnico', 'curso', 'em', 'de', 'do', 'da', 'e']);
+export function precosCurso(cursoId) {
+  const c = store.get('courses', cursoId); if (!c) return [];
+  const chave = norm(c.nome).split(/\s+/).filter((w) => w.length > 3 && !PALAVRAS_FRACAS.has(w));
+  return store.all('products').filter((p) => p.ativo !== false && (p.cursoId === cursoId || (chave.length && chave.every((w) => norm(p.nome).includes(w)))));
+}
+const reais = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0 });
+function precoHTML(p) {
+  const blocos = Array.isArray(p.blocos) && p.blocos.length ? p.blocos : (p.mensalidade ? [{ n: p.parcelas || 0, v: p.mensalidade }] : []);
+  let ini = 1;
+  const linhas = blocos.map((b) => { const fim = ini + (b.n || 1) - 1; const r = `<li><span>${b.n ? `${ini}ª a ${fim}ª` : 'Parcela'}</span><b>${reais(b.v)}</b>${b.depois ? `<small>${reais(b.depois)} depois do dia 10</small>` : ''}</li>`; ini = fim + 1; return r; }).join('');
+  const tipo = String(p.nome || '').split('·').pop().trim();
+  return `<article class="mc mc-preco"><header><span class="mc-ic">${ICON.dinheiro}</span><h4>${esc(tipo)}</h4></header>
+    ${p.taxaMatricula != null ? `<p class="mc-dest">Matrícula ${reais(p.taxaMatricula)}</p>` : ''}
+    ${linhas ? `<ul class="mc-parc">${linhas}</ul>` : ''}${p.parcelas ? `<p class="mc-det">${p.parcelas} parcelas</p>` : ''}</article>`;
+}
+
+/** Resumo do curso para copiar fora de um lead: {nome} fica como [nome] para trocar na hora. */
+export function mensagemCurso(cursoId, m = material(cursoId)) {
+  if (!m?.mensagem) return '';
+  return m.mensagem.replace(/\{nome\}/gi, '[nome]').replace(/\{eu\}/gi, myName() || '[seu nome]').replace(/\{curso\}/gi, courseName(cursoId))
+    .replace(/\{link\}/gi, m.link || '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Material do curso sem lead (Kit de Vendas): cards, preços, objeções e resumo para copiar. */
+export function painelCurso(cursoId, { editar = false } = {}) {
+  const m = material(cursoId); const precos = precosCurso(cursoId);
+  // Colagem: os cards do curso; a tabela de preço entra no lugar do card de valores (ou logo depois do 2º card).
+  const ehPreco = (c) => c.icone === 'dinheiro' || /custa|parcela|valor|pre[cç]o/i.test(c.titulo || '');
+  const cards = m?.cards || [];
+  const iPreco = cards.findIndex(ehPreco);
+  const pecas = cards.map((c) => cardHTML(c, editar ? cursoId : null));
+  if (precos.length) {
+    const vazioPreco = iPreco >= 0 && !cards[iPreco].destaque && !cards[iPreco].detalhe;
+    const pos = iPreco >= 0 ? iPreco + (vazioPreco ? 0 : 1) : Math.min(2, pecas.length);
+    pecas.splice(pos, vazioPreco ? 1 : 0, ...precos.map(precoHTML));
+  }
+  if (!m && !precos.length) return `<section class="dial-mat kit-mat"><p class="mt-kicker">Material do curso</p><p class="muted">Este curso ainda não tem material.${editar ? ` <button type="button" class="link" data-material="${esc(cursoId)}">Criar agora</button>` : ' Peça para a coordenação cadastrar.'}</p></section>`;
+  return `<section class="dial-mat kit-mat" aria-label="Material do curso">
+    <header class="mt-head">
+      <div><p class="mt-kicker">Material do curso${m && !m.salvo ? ' · modelo da página' : ''}</p><h3>${esc(courseName(cursoId))}</h3>${m?.chamada ? `<p class="mt-chamada">${esc(m.chamada)}</p>` : ''}</div>
+      <div class="mt-acoes">
+        ${m?.mensagem ? `<button type="button" class="btn sm primary" data-copiar-curso="${esc(cursoId)}">${ICON.copy} Copiar resumo para o WhatsApp</button>` : ''}
+        ${m?.link ? `<a class="btn sm ghost" href="${esc(m.link)}" target="_blank" rel="noopener">Página do curso</a>` : ''}
+        ${editar ? `<button type="button" class="btn sm ghost" data-material="${esc(cursoId)}">Editar</button>` : ''}
+      </div>
+    </header>
+    ${m?.alerta ? `<p class="mt-alerta">${esc(m.alerta)}</p>` : ''}
+    ${pecas.length ? `<div class="mc-grid mc-colagem">${pecas.join('')}</div>` : ''}
+    ${m?.objecoes?.length ? `<h4 class="mt-sub">Se o lead disser…</h4><div class="mc-grid obj">${m.objecoes.map((o) => `<article class="mc mc-obj"><h4>“${esc(o.p)}”</h4><p class="mc-det">${esc(o.r)}</p></article>`).join('')}</div>` : ''}
+  </section>`;
+}
+
 /** Copia o resumo do lead para a área de transferência. */
 export function copiarMaterial(leadId, el) {
   const l = store.get('leads', leadId); const t = l && mensagem(l);
