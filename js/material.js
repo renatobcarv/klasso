@@ -9,6 +9,9 @@ import { courseName } from './metrics.js';
 import { myName } from './leads.js';
 import { openDialog, toast, copyText, ICON } from './ui.js';
 
+/** Cores para destacar um card (nome → rótulo no editor). Vazio = padrão da colagem. */
+export const CORES = { '': 'Cor padrão', roxo: 'Roxo', branco: 'Branco', verde: 'Verde', amarelo: 'Amarelo', vermelho: 'Vermelho' };
+
 /** Ícones que o card pode usar (nome → rótulo no editor). */
 export const ICONES = { relogio: 'Tempo', lua: 'Horário', dinheiro: 'Valores', mao: 'Prática', livro: 'Grade', maleta: 'Trabalho', salario: 'Salário', presente: 'Bônus', diploma: 'Diploma', pessoa: 'Para quem', pino: 'Endereço', check: 'Geral' };
 
@@ -51,7 +54,165 @@ Grade completa: {link}
 Quer que eu reserve a sua vaga na próxima turma?`,
 };
 
-export const MODELOS = [{ id: ENFERMAGEM.modelo, nome: 'Técnico em Enfermagem (página TEC Mais)', casa: (n) => norm(n).includes('enfermagem'), dados: ENFERMAGEM }];
+// Fonte: https://colegioexito.com.br/tec-mais/administracao (lido em 10/12/2026).
+const ADMINISTRACAO = {
+  modelo: 'administracao-tecmais',
+  link: 'https://colegioexito.com.br/tec-mais/administracao',
+  chamada: 'Em 24 meses, à noite, a pessoa se forma Técnico(a) em Administração e aprende o que move qualquer negócio: vendas, pessoas, finanças, logística e processos.',
+  alerta: 'Não prometa salário nem emprego: a faixa R$ 2.478 a R$ 5.121 é do Portal Salário (piso ao teto), não é garantia.',
+  cards: [
+    { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '24 meses', detalhe: '800 horas\n4 módulos\n24 disciplinas' },
+    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar sem largar o emprego.' },
+    { icone: 'dinheiro', titulo: 'Quanto custa? Parcelas', destaque: '', detalhe: '' },
+    { icone: 'mao', titulo: 'Como é o curso?', destaque: 'Prática desde o início', detalhe: 'Aulas em laboratório, simulações e visitas técnicas, com quem atua na área.\nVendas, pessoas, finanças, logística e processos: o que move qualquer negócio.' },
+    { icone: 'maleta', titulo: 'Onde posso trabalhar?', destaque: '8 áreas', detalhe: 'RH\nVendas\nLogística\nMarketing\nFinanceiro\nSetor público\nContabilidade\nEmpreendedorismo' },
+    { icone: 'salario', titulo: 'Quanto ganha um técnico?', destaque: 'R$ 2.478 a R$ 5.121', detalhe: 'Do piso ao teto da profissão (fonte: Portal Salário).' },
+    { icone: 'check', titulo: 'Serve em qual setor?', destaque: 'Em qualquer um', detalhe: 'Comércio, indústria, saúde, serviços ou setor público: toda organização precisa de gestão de pessoas, dinheiro, estoque e processos. É a formação técnica mais versátil.' },
+    { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\nIndique e ganhe: R$ 50,00 por amigo que se matricular.' },
+    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: 'Instituição credenciada pelo CEE/MEC: habilitação técnica de nível médio.' },
+    { icone: 'livro', titulo: 'O que vai estudar?', destaque: '4 módulos', detalhe: 'I · Vendas e negociação, marketing, recrutamento, matemática básica, TGA, comunicação\nII · Liderança, legislação trabalhista, matemática financeira, logística, ESG, qualidade\nIII · Contabilidade básica, empreendedorismo, treinamento de pessoas, segurança do trabalho, ética\nIV · Avaliação de desempenho, contabilidade tributária, custos e preços, processos, produção, economia' },
+    { icone: 'pessoa', titulo: 'Para quem é?', destaque: 'Quem quer crescer', detalhe: 'Quer sair do operacional (balcão, caixa, estoque) e ir para o escritório.\nQuer crescer na empresa onde já trabalha: supervisão e liderança.\nSonha em ter o próprio negócio e precisa saber precificar e controlar o caixa.' },
+    { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'Prédio da Unidade II do Colégio Êxito · Quadra 122 Lote 09/14, Jardim Céu Azul.' },
+  ],
+  objecoes: [
+    { p: 'Administração não é só para quem faz faculdade?', r: 'O técnico é o caminho mais rápido para entrar na área: 24 meses, à noite, focado no que as empresas usam no dia a dia. E se quiser seguir, a faculdade fica mais fácil depois.' },
+    { p: 'Quero abrir meu próprio negócio.', r: 'Então serve: a grade tem empreendedorismo, custos, formação de preços, contabilidade, vendas e marketing, o básico que todo dono de negócio precisa dominar.' },
+    { p: 'Trabalho o dia inteiro.', r: 'As aulas são das 18h50 às 22h20, pensadas para quem trabalha durante o dia.' },
+    { p: 'Por que não faculdade?', r: 'Técnico: 24 meses, à noite, foco na prática e já habilita a trabalhar. Faculdade: 4 a 5 anos. Curso livre: semanas, mas não habilita.' },
+  ],
+  mensagem: `Oi, {nome}! Aqui é {eu} da TEC Mais. Como combinamos, o resumo do Técnico em Administração:
+
+• 24 meses, 800 horas, 24 disciplinas
+• Aulas à noite, das 18h50 às 22h20: dá para continuar trabalhando
+• Vendas, RH, finanças, logística e processos: serve em qualquer empresa ou para abrir o seu negócio
+• Diploma válido no Brasil todo (CEE/MEC)
+• Kit do Estudante grátis na matrícula (R$ 253,50): mochila, apostilas e uniforme
+• Faixa salarial da profissão: R$ 2.478 a R$ 5.121 (Portal Salário)
+
+Grade completa: {link}
+
+Quer que eu reserve a sua vaga na próxima turma?`,
+};
+
+const ENDERECO = { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'Prédio da Unidade II do Colégio Êxito · Quadra 122 Lote 09/14, Jardim Céu Azul.' };
+const KIT_TEC = { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\nIndique e ganhe: R$ 50,00 por amigo que se matricular.' };
+
+// Fonte: https://colegioexito.com.br/tec-mais/seguranca-do-trabalho (lido em 10/12/2026).
+const SEGURANCA = {
+  modelo: 'seguranca-tecmais',
+  link: 'https://colegioexito.com.br/tec-mais/seguranca-do-trabalho',
+  chamada: 'Em 24 meses, à noite, a pessoa se forma Técnico(a) em Segurança do Trabalho: evita acidentes, treina equipes e garante que a empresa cumpra as Normas Regulamentadoras.',
+  alerta: 'Não prometa salário nem emprego: R$ 3.909 é a média nacional (CAGED, Salario.com.br 2026), não é garantia.',
+  cards: [
+    { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '24 meses', detalhe: '1.200 horas\n4 módulos\n24 disciplinas' },
+    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar sem largar o emprego.' },
+    { icone: 'dinheiro', titulo: 'Quanto custa? Parcelas', destaque: '', detalhe: '' },
+    { icone: 'check', titulo: 'Por que tem vaga?', destaque: 'Exigido por norma', detalhe: 'Pela NR-4, empresas a partir de determinado número de empregados e grau de risco são obrigadas a manter técnicos de segurança no SESMT. Profissão regulamentada pela Lei 7.410/1985.' },
+    { icone: 'maleta', titulo: 'Onde posso trabalhar?', destaque: '8 áreas', detalhe: 'Indústrias\nConstrução civil\nComércio e serviços\nSetor público\nConsultorias\nAmbientes hospitalares\nTransporte e logística\nTreinamentos e palestras' },
+    { icone: 'salario', titulo: 'Quanto ganha um técnico?', destaque: 'R$ 3.909', detalhe: 'Média salarial nacional da profissão (dados do CAGED · Salario.com.br, 2026).' },
+    { icone: 'mao', titulo: 'Como é a rotina?', destaque: 'Campo, gente e responsabilidade', detalhe: 'DDS com a equipe antes do trabalho começar.\nInspeção de EPIs, andaimes, máquinas e sinalização.\nPermissão para trabalho em altura e espaço confinado.\nTreinamentos de NR, brigada e primeiros socorros.' },
+    KIT_TEC,
+    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: 'Instituição credenciada pelo CEE/MEC: habilitação técnica de nível médio, com registro profissional.' },
+    { icone: 'livro', titulo: 'O que vai saber fazer?', destaque: '24 disciplinas', detalhe: 'Normas Regulamentadoras na prática\nGerenciamento de riscos\nInvestigação de acidentes\nPlanos de emergência e combate a incêndio\nHigiene ocupacional e ergonomia\nE-Social e legislação' },
+    { icone: 'pessoa', titulo: 'Para quem é?', destaque: 'Quem quer liderar', detalhe: 'Quer uma profissão técnica fora da área da saúde.\nJá trabalha em obra, indústria ou logística e quer passar a definir as regras.\nGosta de liderar, ensinar e organizar: treinamentos, DDS, planos de emergência.' },
+    ENDERECO,
+  ],
+  objecoes: [
+    { p: 'Só tem vaga em indústria grande?', r: 'Não. Há demanda em construção civil, comércio, serviços, hospitais, transporte, logística, consultorias e setor público.' },
+    { p: 'Não sou bom em matemática.', r: 'O curso traz o que você precisa, aplicado à prática: cálculos de risco, indicadores e leitura de projetos, explicados passo a passo.' },
+    { p: 'Trabalho o dia inteiro.', r: 'As aulas são à noite, das 18h50 às 22h20, pensadas para quem trabalha durante o dia.' },
+    { p: 'Por que não faculdade?', r: 'Técnico: 24 meses, à noite, foco na prática e já habilita a trabalhar. Faculdade: 4 a 5 anos. Curso livre: semanas, mas não habilita.' },
+  ],
+  mensagem: `Oi, {nome}! Aqui é {eu} da TEC Mais. Como combinamos, o resumo do Técnico em Segurança do Trabalho:
+
+• 24 meses, 1.200 horas, 24 disciplinas
+• Aulas à noite, das 18h50 às 22h20: dá para continuar trabalhando
+• Profissão exigida por norma (NR-4) e regulamentada pela Lei 7.410/1985
+• Mercado em indústria, obra, comércio, hospital, logística e setor público
+• Diploma válido no Brasil todo (CEE/MEC)
+• Kit do Estudante grátis na matrícula (R$ 253,50): mochila, apostilas e uniforme
+• Média salarial nacional: R$ 3.909 (CAGED, Salario.com.br 2026)
+
+Grade completa: {link}
+
+Quer que eu reserve a sua vaga na próxima turma?`,
+};
+
+// Fonte: https://colegioexito.com.br/tec-mais/aph (lido em 10/12/2026).
+const APH = {
+  modelo: 'aph-tecmais',
+  link: 'https://colegioexito.com.br/tec-mais/aph',
+  chamada: 'Um dia de teoria e prática em Atendimento Pré-Hospitalar, com apostila, lanche, mimo e acesso à TEC Mais Academy com 4 bônus.',
+  alerta: 'Não prometa vaga: o APH é diferencial no currículo (brigada, eventos, escolas, academias, cuidado de idosos).',
+  cards: [
+    { icone: 'dinheiro', titulo: 'Quanto custa?', destaque: 'R$ 149', detalhe: 'Curso completo, com os 4 bônus da plataforma inclusos (sozinhos valem R$ 388). Formas de pagamento com a equipe.' },
+    { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '1 dia', detalhe: '08h00 às 17h30\n9h30 de programação\nData da turma pelo WhatsApp' },
+    { icone: 'mao', titulo: 'Como é o curso?', destaque: 'Teoria e prática', detalhe: 'Teoria das 08h00 às 12h00.\nIntervalo com lanche das 12h00 às 13h30.\nPrática em manequins e simulações em duplas, das 13h30 às 17h30, com supervisão do instrutor.' },
+    { icone: 'livro', titulo: 'O que vai aprender?', destaque: '6 temas', detalhe: 'Segurança da cena\nAcionar 192 e 193\nRCP e suporte básico\nEngasgo\nControle de hemorragias\nImobilização' },
+    { icone: 'pessoa', titulo: 'Para quem é?', destaque: 'Qualquer pessoa', detalhe: 'Mães, pais, avós e cuidadores.\nProfessores, academia, condomínio e eventos.\nNão precisa ser da área da saúde.' },
+    { icone: 'presente', titulo: 'O que está incluso?', destaque: '4 bônus · R$ 388', detalhe: 'Apostila, prática com simuladores, lanche e mimo da turma.\nTEC Mais Academy: Animais Peçonhentos (R$ 97), RCP por Fase da Vida (R$ 127), Emergências Domésticas (R$ 97), APH no Currículo (R$ 67).' },
+    { icone: 'maleta', titulo: 'Isso dá emprego?', destaque: 'Diferencial', detalhe: 'Conta no currículo em brigada, segurança do trabalho, eventos, escolas, academias e cuidado de idosos. O bônus "APH no Currículo" mostra como usar.' },
+    { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'TEC Mais Cursos Técnicos · Quadra 122, Jardim Céu Azul · CEP 72871-075.' },
+  ],
+  objecoes: [
+    { p: 'Não sou da área da saúde.', r: 'Não precisa. O APH é para qualquer pessoa que quer saber o que fazer numa emergência em casa, no trabalho ou na rua.' },
+    { p: 'A prática é de verdade?', r: 'Sim. À tarde a turma treina RCP, engasgo, hemorragia e imobilização em manequins e simulações, com supervisão.' },
+    { p: 'Vou ver na internet.', r: 'Na hora H não dá tempo de procurar no Google. O corpo faz o que treinou, e o treino é com supervisão.' },
+  ],
+  mensagem: `Oi, {nome}! Aqui é {eu} da TEC Mais. O resumo do curso de APH (Atendimento Pré-Hospitalar):
+
+• Um dia, das 08h00 às 17h30: teoria de manhã, prática com simuladores à tarde
+• RCP, engasgo, hemorragias, imobilização e como acionar o socorro
+• Apostila, lanche e mimo da turma inclusos
+• Acesso à TEC Mais Academy com 4 bônus (valem R$ 388)
+• Curso completo por R$ 149
+
+Detalhes: {link}
+
+Quer que eu garanta a sua vaga na próxima turma?`,
+};
+
+// Fonte: https://colegioexito.com.br/tec-mais/injetaveis (lido em 10/12/2026).
+const INJETAVEIS = {
+  modelo: 'injetaveis-tecmais',
+  link: 'https://colegioexito.com.br/tec-mais/injetaveis',
+  chamada: 'Um dia de aprendizado e prática: teoria pela manhã, prática com simuladores à tarde e acesso à TEC Mais Academy com 3 guias bônus.',
+  alerta: 'É curso livre: aplicar injetáveis profissionalmente é de quem tem registro no conselho (COREN ou CRF). Não prometa certificado sem confirmar com a coordenação.',
+  cards: [
+    { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '1 dia', detalhe: '08h00 às 17h30\n9h30 de programação\nData da turma pelo WhatsApp' },
+    { icone: 'dinheiro', titulo: 'Quanto custa?', destaque: '', detalhe: '' },
+    { icone: 'mao', titulo: 'Como é o curso?', destaque: 'Teoria e prática', detalhe: 'Teoria das 08h00 às 12h00.\nIntervalo com lanche das 12h00 às 13h30.\nPrática das 13h30 às 17h30 em bonecos, simuladores e pessoas, sempre com supervisão da professora.' },
+    { icone: 'livro', titulo: 'O que vai aprender?', destaque: 'EV · IV · IM · SC · ID', detalhe: 'Biossegurança\nAnatomia e fisiologia\nÉtica e aspectos legais\nComunicação com o paciente\nCuidados pós-procedimento\nTécnicas de administração' },
+    { icone: 'presente', titulo: 'O que está incluso?', destaque: '3 guias bônus', detalhe: 'Apostila impressa, kit de materiais e simuladores, lanche e mimo da turma.\nTEC Mais Academy: Guia de Cálculo de Medicamentos, Guia Visual da Prática e Guia de Oportunidades Profissionais.' },
+    { icone: 'pessoa', titulo: 'Quem dá a aula?', destaque: 'Enfermeira Ketiusse', detalhe: 'Ketiusse Sanay Ribeiro de Morais. Graduação em Enfermagem (FALOG); pós em Docência e em UTI, cursando.' },
+    { icone: 'diploma', titulo: 'Preciso ser da saúde?', destaque: 'Não para fazer', detalhe: 'O curso aprofunda cálculo, preparo e biossegurança. Para aplicar profissionalmente, precisa de registro no COREN ou CRF.' },
+    { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'TEC Mais Cursos Técnicos · Quadra 122, Jardim Céu Azul · CEP 72871-075.' },
+  ],
+  objecoes: [
+    { p: 'Recebo certificado?', r: 'Os detalhes de certificação da turma eu confirmo com a coordenação e te passo aqui.' },
+    { p: 'A prática é de verdade?', r: 'Sim. À tarde a turma treina com bonecos e simuladores, usando os materiais da aula (scalp, abocath, seringa), sempre com supervisão da professora.' },
+    { p: 'Posso aplicar depois do curso?', r: 'Profissionalmente, só quem tem registro no COREN ou no CRF. O Guia de Oportunidades da plataforma mostra a trilha certa para o seu perfil.' },
+  ],
+  mensagem: `Oi, {nome}! Aqui é {eu} da TEC Mais. O resumo do curso de Administração de Medicamentos Injetáveis:
+
+• Um dia, das 08h00 às 17h30: teoria de manhã, prática com simuladores à tarde
+• Vias EV, IV, IM, SC e ID, biossegurança e cuidados pós-procedimento
+• Apostila, kit de materiais, lanche e mimo da turma inclusos
+• Acesso à TEC Mais Academy com 3 guias bônus (cálculo, guia visual e oportunidades)
+
+Detalhes: {link}
+
+Quer que eu te passe o valor e a data da próxima turma?`,
+};
+
+// Mais específico primeiro: "Administração de Medicamentos Injetáveis" não pode cair no técnico em Administração.
+export const MODELOS = [
+  { id: INJETAVEIS.modelo, nome: 'Injetáveis (página TEC Mais)', casa: (n) => norm(n).includes('injeta'), dados: INJETAVEIS },
+  { id: APH.modelo, nome: 'APH (página TEC Mais)', casa: (n) => /\baph\b|pre.?hospitalar/.test(norm(n)), dados: APH },
+  { id: ENFERMAGEM.modelo, nome: 'Técnico em Enfermagem (página TEC Mais)', casa: (n) => norm(n).includes('enfermagem'), dados: ENFERMAGEM },
+  { id: SEGURANCA.modelo, nome: 'Técnico em Segurança do Trabalho (página TEC Mais)', casa: (n) => norm(n).includes('seguranca'), dados: SEGURANCA },
+  { id: ADMINISTRACAO.modelo, nome: 'Técnico em Administração (página TEC Mais)', casa: (n) => norm(n).includes('administracao'), dados: ADMINISTRACAO },
+];
 // Curso sem modelo começa com as perguntas que todo lead faz, em branco.
 const PERGUNTAS_BASE = [
   { icone: 'relogio', titulo: 'Quanto tempo dura?' }, { icone: 'lua', titulo: 'Qual o horário?' }, { icone: 'dinheiro', titulo: 'Quanto custa? Parcelas' },
@@ -91,7 +252,8 @@ function detalheHTML(t) {
 }
 function cardHTML(c, cursoId) {
   const falta = !c.destaque && !c.detalhe;
-  return `<article class="mc${falta ? ' mc-falta' : ''}">
+  const cor = CORES[c.cor] && c.cor ? ` cor-${c.cor}` : '';
+  return `<article class="mc${falta ? ' mc-falta' : ''}${cor}">
     <header><span class="mc-ic">${ICON[c.icone] || ICON.check}</span><h4>${esc(c.titulo)}</h4></header>
     ${falta ? `<p class="mc-vazio">Falta preencher.${cursoId ? ` <button type="button" class="link" data-material="${esc(cursoId)}">Preencher</button>` : ''}</p>` : ''}
     ${c.destaque ? `<p class="mc-dest">${esc(c.destaque)}</p>` : ''}
@@ -194,6 +356,7 @@ export function materialDialog(curso, onSaved) {
     <div class="me-top">
       <select data-k="icone" aria-label="Ícone do card ${i + 1}">${Object.entries(ICONES).map(([k, t]) => `<option value="${k}"${k === c.icone ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <input data-k="titulo" value="${esc(c.titulo || '')}" placeholder="Pergunta (ex.: Quanto tempo dura?)" aria-label="Título do card ${i + 1}">
+      <select data-k="cor" class="me-cor" data-cor="${esc(c.cor || '')}" aria-label="Cor do card ${i + 1}">${Object.entries(CORES).map(([k, t]) => `<option value="${k}"${k === (c.cor || '') ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <span class="st-move"><button type="button" class="icon-btn sm" data-me-up aria-label="Subir card"${i ? '' : ' disabled'}>↑</button><button type="button" class="icon-btn sm" data-me-rm aria-label="Remover card">×</button></span>
     </div>
     <input data-k="destaque" value="${esc(c.destaque || '')}" placeholder="Resposta em destaque (ex.: 24 meses)" aria-label="Destaque do card ${i + 1}">
@@ -217,9 +380,10 @@ export function materialDialog(curso, onSaved) {
     ],
     onOpen: (f, d) => { // d = o <dialog>; a constante dlg ainda não existe enquanto onOpen roda
       const lista = f.querySelector('#me-list');
-      const ler = () => { cards = [...lista.querySelectorAll('.me-row')].map((li) => Object.fromEntries(['icone', 'titulo', 'destaque', 'detalhe'].map((k) => [k, li.querySelector(`[data-k="${k}"]`).value.trim()]))); };
+      const ler = () => { cards = [...lista.querySelectorAll('.me-row')].map((li) => Object.fromEntries(['icone', 'titulo', 'cor', 'destaque', 'detalhe'].map((k) => [k, li.querySelector(`[data-k="${k}"]`).value.trim()]))); };
       const pintar = () => { lista.innerHTML = cards.map(linha).join(''); };
       pintar();
+      f.addEventListener('change', (e) => { if (e.target.matches('.me-cor')) e.target.dataset.cor = e.target.value; });
       f.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
         const i = Number(b.closest('.me-row')?.dataset.i);
@@ -239,7 +403,7 @@ export function materialDialog(curso, onSaved) {
       dlg._lerCards();
       if (store.bloqueado?.('courses')) return false;
       const m = { chamada: d.chamada.trim(), alerta: d.alerta.trim(), link: d.link.trim(),
-        cards: cards.filter((c) => c.titulo || c.destaque || c.detalhe).map((c) => ({ ...c, titulo: c.titulo || 'Sem título' })),
+        cards: cards.filter((c) => c.titulo || c.destaque || c.detalhe).map(({ cor, ...c }) => ({ ...c, titulo: c.titulo || 'Sem título', ...(cor ? { cor } : {}) })),
         objecoes: objLer(d.objecoes), mensagem: d.mensagem.trim(), atualizadoEm: new Date().toISOString() };
       store.put('courses', { ...store.get('courses', curso.id), material: m });
       toast('Material de ' + curso.nome + ' salvo para todo o time.');

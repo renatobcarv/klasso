@@ -2624,9 +2624,7 @@ body { background: #000 radial-gradient(rgb(255 255 255 / .045) 1px, transparent
 .kit-mat .mc-colagem > .mc:nth-child(1) { grid-column: span 2; display: flex; flex-direction: column; justify-content: space-between; background: color-mix(in srgb, var(--royal) 22%, var(--card)); border-color: color-mix(in srgb, var(--royal) 55%, transparent); }
 .kit-mat .mc-colagem > .mc:nth-child(1) .mc-dest { font-size: clamp(34px, 4vw, 56px); line-height: 1; margin: 14px 0 10px; }
 .kit-mat .mc-colagem > .mc:nth-child(6n+4) { grid-column: span 2; }
-.kit-mat .mc-colagem > .mc:nth-child(6n+6) { grid-row: span 2; }
 .kit-mat .mc-colagem > .mc:nth-child(7n+9) { grid-column: span 2; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
-.kit-mat .mc:has(.mc-list) { grid-row: span 2; }
 .kit-mat .mc-grid.obj { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; }
 .kit-mat .mc-grid.obj > .mc:nth-child(4n+1) { grid-column: span 2; }
 .kit-mat .mc-preco .mc-dest { font-size: 18px; }
@@ -2646,3 +2644,24 @@ body { background: #000 radial-gradient(rgb(255 255 255 / .045) 1px, transparent
 .kit-cursos .kit-cfg { align-self: center; margin-left: 4px; font-size: 13px; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 3px; }
 .kit-vazio { padding: 28px; display: grid; gap: 10px; justify-items: start; }
 .kit-vazio .muted { max-width: 60ch; }
+
+/* Cor de destaque escolhida no editor do material (card.cor). Vale no Kit e no modo ligação; vence o ritmo da colagem. */
+:root { --mc-verde: #34c77b; --mc-amarelo: #ffb547; --mc-vermelho: #ff6b5e; }
+.mc[class*="cor-"] { --mc-c: var(--royal); background: color-mix(in srgb, var(--mc-c) 20%, var(--card)) !important; border-color: color-mix(in srgb, var(--mc-c) 60%, transparent) !important; }
+.mc[class*="cor-"] .mc-ic { background: color-mix(in srgb, var(--mc-c) 35%, transparent); color: var(--heading-strong); }
+.mc[class*="cor-"] .mc-tags span, .mc[class*="cor-"] .mc-parc li { background: color-mix(in srgb, var(--mc-c) 18%, transparent); }
+.mc.cor-roxo { --mc-c: var(--royal); }
+.mc.cor-verde { --mc-c: var(--mc-verde); }
+.mc.cor-amarelo { --mc-c: var(--mc-amarelo); }
+.mc.cor-vermelho { --mc-c: var(--mc-vermelho); }
+.mc.cor-branco { background: var(--primary) !important; border-color: var(--primary) !important; }
+.mc.cor-branco, .mc.cor-branco h4, .mc.cor-branco .mc-dest, .mc.cor-branco .mc-det, .mc.cor-branco li, .mc.cor-branco .mc-tags span { color: var(--primary-foreground); }
+.mc.cor-branco .mc-ic, .mc.cor-branco .mc-tags span { background: color-mix(in srgb, var(--primary-foreground) 10%, transparent); color: var(--primary-foreground); }
+/* Editor: a cor aparece no próprio seletor. */
+.me-top { grid-template-columns: 130px minmax(0, 1fr) 120px auto; }
+.me-cor[data-cor="roxo"] { border-color: var(--royal); box-shadow: inset 4px 0 0 var(--royal); }
+.me-cor[data-cor="branco"] { border-color: var(--primary); box-shadow: inset 4px 0 0 var(--primary); }
+.me-cor[data-cor="verde"] { border-color: var(--mc-verde); box-shadow: inset 4px 0 0 var(--mc-verde); }
+.me-cor[data-cor="amarelo"] { border-color: var(--mc-amarelo); box-shadow: inset 4px 0 0 var(--mc-amarelo); }
+.me-cor[data-cor="vermelho"] { border-color: var(--mc-vermelho); box-shadow: inset 4px 0 0 var(--mc-vermelho); }
+@media (max-width: 560px) { .me-top { grid-template-columns: 1fr 1fr auto; } .me-top input[data-k="titulo"] { grid-column: 1 / -1; grid-row: 2; } }
