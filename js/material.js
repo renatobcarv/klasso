@@ -12,6 +12,42 @@ import { openDialog, toast, copyText, ICON } from './ui.js';
 /** Cores para destacar um card (nome → rótulo no editor). Vazio = padrão da colagem. */
 export const CORES = { '': 'Cor padrão', roxo: 'Roxo', branco: 'Branco', verde: 'Verde', amarelo: 'Amarelo', vermelho: 'Vermelho' };
 
+// Marcação de texto (cards, objeções, scripts): **negrito**, ==marca-texto==, ++ponto forte++ (verde), !!atenção!! (vermelho).
+// Valores em R$ ganham destaque sozinhos.
+const MARCAS = [[/\*\*(.+?)\*\*/g, '<strong>$1</strong>'], [/==(.+?)==/g, '<mark class="mk">$1</mark>'], [/\+\+(.+?)\+\+/g, '<mark class="mk mk-verde">$1</mark>'], [/!!(.+?)!!/g, '<mark class="mk mk-alerta">$1</mark>']];
+export function marcar(t) {
+  let h = esc(String(t || ''));
+  MARCAS.forEach(([re, rep]) => { h = h.replace(re, rep); });
+  return h.replace(/(R\$\s?[\d.]+(?:,\d{2})?)(?![^<]*<\/(?:strong|mark)>)/g, '<b class="mk-rs">$1</b>');
+}
+/** Tira a marcação (para contar tamanho) ou troca pelo negrito do WhatsApp (*texto*). */
+export const semMarca = (t) => String(t || '').replace(/\*\*(.+?)\*\*|==(.+?)==|\+\+(.+?)\+\+|!!(.+?)!!/g, (_, a, b, c, d) => a || b || c || d);
+export const paraWhats = (t) => String(t || '').replace(/\*\*(.+?)\*\*|==(.+?)==|\+\+(.+?)\+\+|!!(.+?)!!/g, (_, a, b, c, d) => `*${a || b || c || d}*`);
+
+/** Barra de marcação: age no campo de texto focado dentro de `raiz`. */
+export function barraMarcacao() {
+  return `<div class="mk-bar" role="toolbar" aria-label="Marcação de texto"><span>Selecione um trecho e marque:</span>
+    <button type="button" data-mk="**" title="Negrito"><strong>B</strong> Negrito</button>
+    <button type="button" data-mk="==" title="Marca-texto roxo"><mark class="mk">Marca-texto</mark></button>
+    <button type="button" data-mk="++" title="Ponto forte"><mark class="mk mk-verde">Ponto forte</mark></button>
+    <button type="button" data-mk="!!" title="Atenção"><mark class="mk mk-alerta">Atenção</mark></button></div>`;
+}
+export function ligarMarcacao(raiz) {
+  let campo = null;
+  raiz.addEventListener('focusin', (e) => { if (e.target.matches('input[type="text"], input:not([type]), textarea')) campo = e.target; });
+  raiz.addEventListener('mousedown', (e) => { if (e.target.closest('[data-mk]')) e.preventDefault(); }); // não perde a seleção
+  raiz.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mk]'); if (!b) return;
+    if (!campo) return toast('Clique num campo de texto e selecione o trecho.', 'warn');
+    const m = b.dataset.mk; const { selectionStart: a, selectionEnd: z, value: v } = campo;
+    if (a === z) return toast('Selecione o trecho que quer marcar.', 'warn');
+    const sel = v.slice(a, z); const ja = sel.startsWith(m) && sel.endsWith(m) && sel.length > m.length * 2;
+    const [, ini, meio, fim] = sel.match(/^(\s*)([\s\S]*?)(\s*)$/); // espaço fica fora da marca
+    const novo = ja ? sel.slice(m.length, -m.length) : ini + m + meio + m + fim;
+    campo.focus(); campo.setRangeText(novo, a, z, 'select'); campo.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
 /** Ícones que o card pode usar (nome → rótulo no editor). */
 export const ICONES = { relogio: 'Tempo', lua: 'Horário', dinheiro: 'Valores', mao: 'Prática', livro: 'Grade', maleta: 'Trabalho', salario: 'Salário', presente: 'Bônus', diploma: 'Diploma', pessoa: 'Para quem', pino: 'Endereço', check: 'Geral' };
 
@@ -20,22 +56,22 @@ const ENFERMAGEM = {
   modelo: 'enfermagem-tecmais',
   link: 'https://colegioexito.com.br/tec-mais/enfermagem',
   chamada: 'Em 24 meses, com aulas à noite, a pessoa se forma Técnico(a) em Enfermagem e pede o COREN. Sem largar o emprego para estudar.',
-  alerta: 'Não prometa salário nem emprego: fale do piso nacional definido em lei e da área que contrata.',
+  alerta: '!!Não prometa salário nem emprego!!: fale do piso nacional definido em lei e da área que contrata.',
   cards: [
     { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '24 meses', detalhe: '1.200 horas\n4 módulos\n21 disciplinas' },
-    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar sem largar o emprego.' },
+    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar ++sem largar o emprego++.' },
     { icone: 'dinheiro', titulo: 'Quanto custa? Parcelas', destaque: '', detalhe: '' },
-    { icone: 'mao', titulo: 'Como é o curso?', destaque: 'Prática desde o início', detalhe: 'Laboratório com a professora do lado: punção venosa, sutura, curativos, simulação no leito e anatomia com peças reais.\nVisitas técnicas ao SAMU 192, Corpo de Bombeiros e unidades de saúde.\nCerimônia do jaleco com a família na plateia.' },
+    { icone: 'mao', titulo: 'Como é o curso?', destaque: 'Prática desde o início', detalhe: 'Laboratório ==com a professora do lado==: punção venosa, sutura, curativos, simulação no leito e anatomia com peças reais.\nVisitas técnicas ao SAMU 192, Corpo de Bombeiros e unidades de saúde.\nCerimônia do jaleco com a família na plateia.' },
     { icone: 'maleta', titulo: 'Onde posso trabalhar?', destaque: '8 áreas', detalhe: 'Hospitais\nClínicas e consultórios\nUnidades de Saúde da Família\nHome care\nLaboratórios\nSaúde mental\nReabilitação\nVigilância sanitária' },
     { icone: 'salario', titulo: 'Quanto ganha um técnico?', destaque: 'R$ 3.325,00', detalhe: 'Piso nacional do técnico em enfermagem para 44 horas semanais (Lei 14.434/2022).' },
-    { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\nIndique e ganhe: R$ 50,00 por amigo que se matricular.' },
-    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: 'Instituição credenciada pelo CEE/MEC. Com o diploma, a pessoa pede o registro no COREN, e a equipe orienta esse passo.' },
+    { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\n**Indique e ganhe:** R$ 50,00 por amigo que se matricular.' },
+    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: '==Instituição credenciada pelo CEE/MEC==. Com o diploma, a pessoa pede o registro no COREN, e a equipe orienta esse passo.' },
     { icone: 'livro', titulo: 'O que vai estudar?', destaque: '4 módulos', detalhe: 'I · Fundamentos e técnicas de procedimentos\nII · Clínica médica, saúde da criança e da mulher, farmacologia\nIII · Urgência e emergência, saúde mental, geriatria, hemodiálise\nIV · Cirúrgica, UTI, nutrição, apoio ao diagnóstico' },
     { icone: 'pessoa', titulo: 'Para quem é?', destaque: 'Quem quer uma profissão', detalhe: 'Terminou o Ensino Médio e quer uma profissão de verdade.\nJá cuida de alguém e quer ser paga por isso.\nTrabalha de dia e quer mudar de vida à noite.' },
     { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'Prédio da Unidade II do Colégio Êxito · Quadra 122 Lote 09/14, Jardim Céu Azul.' },
   ],
   objecoes: [
-    { p: 'Tenho medo de sangue.', r: 'Muita gente começa assim. As aulas práticas em laboratório existem para a pessoa se acostumar aos poucos, com orientação, antes de chegar ao paciente real.' },
+    { p: 'Tenho medo de sangue.', r: '**Muita gente começa assim.** As aulas práticas em laboratório existem para a pessoa se acostumar aos poucos, com orientação, antes de chegar ao paciente real.' },
     { p: 'Trabalho o dia inteiro.', r: 'O curso foi pensado para quem trabalha: aulas das 18h50 às 22h20. A Daíse, formada lá, conciliou casa, filhos, trabalho e estudo.' },
     { p: 'Por que não faculdade?', r: 'Técnico: 24 meses, à noite, foco na prática e já habilita a trabalhar. Faculdade: 4 a 5 anos. Curso livre: não habilita.' },
     { p: 'Acho que passei da idade.', r: 'Dá tempo, sim. A turma é noturna e caminha junto até a formatura.' },
@@ -59,24 +95,24 @@ const ADMINISTRACAO = {
   modelo: 'administracao-tecmais',
   link: 'https://colegioexito.com.br/tec-mais/administracao',
   chamada: 'Em 24 meses, à noite, a pessoa se forma Técnico(a) em Administração e aprende o que move qualquer negócio: vendas, pessoas, finanças, logística e processos.',
-  alerta: 'Não prometa salário nem emprego: a faixa R$ 2.478 a R$ 5.121 é do Portal Salário (piso ao teto), não é garantia.',
+  alerta: '!!Não prometa salário nem emprego!!: a faixa R$ 2.478 a R$ 5.121 é do Portal Salário (piso ao teto), não é garantia.',
   cards: [
     { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '24 meses', detalhe: '800 horas\n4 módulos\n24 disciplinas' },
-    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar sem largar o emprego.' },
+    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar ++sem largar o emprego++.' },
     { icone: 'dinheiro', titulo: 'Quanto custa? Parcelas', destaque: '', detalhe: '' },
     { icone: 'mao', titulo: 'Como é o curso?', destaque: 'Prática desde o início', detalhe: 'Aulas em laboratório, simulações e visitas técnicas, com quem atua na área.\nVendas, pessoas, finanças, logística e processos: o que move qualquer negócio.' },
     { icone: 'maleta', titulo: 'Onde posso trabalhar?', destaque: '8 áreas', detalhe: 'RH\nVendas\nLogística\nMarketing\nFinanceiro\nSetor público\nContabilidade\nEmpreendedorismo' },
     { icone: 'salario', titulo: 'Quanto ganha um técnico?', destaque: 'R$ 2.478 a R$ 5.121', detalhe: 'Do piso ao teto da profissão (fonte: Portal Salário).' },
     { icone: 'check', titulo: 'Serve em qual setor?', destaque: 'Em qualquer um', detalhe: 'Comércio, indústria, saúde, serviços ou setor público: toda organização precisa de gestão de pessoas, dinheiro, estoque e processos. É a formação técnica mais versátil.' },
-    { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\nIndique e ganhe: R$ 50,00 por amigo que se matricular.' },
-    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: 'Instituição credenciada pelo CEE/MEC: habilitação técnica de nível médio.' },
+    { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\n**Indique e ganhe:** R$ 50,00 por amigo que se matricular.' },
+    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: '==Instituição credenciada pelo CEE/MEC==: habilitação técnica de nível médio.' },
     { icone: 'livro', titulo: 'O que vai estudar?', destaque: '4 módulos', detalhe: 'I · Vendas e negociação, marketing, recrutamento, matemática básica, TGA, comunicação\nII · Liderança, legislação trabalhista, matemática financeira, logística, ESG, qualidade\nIII · Contabilidade básica, empreendedorismo, treinamento de pessoas, segurança do trabalho, ética\nIV · Avaliação de desempenho, contabilidade tributária, custos e preços, processos, produção, economia' },
     { icone: 'pessoa', titulo: 'Para quem é?', destaque: 'Quem quer crescer', detalhe: 'Quer sair do operacional (balcão, caixa, estoque) e ir para o escritório.\nQuer crescer na empresa onde já trabalha: supervisão e liderança.\nSonha em ter o próprio negócio e precisa saber precificar e controlar o caixa.' },
     { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'Prédio da Unidade II do Colégio Êxito · Quadra 122 Lote 09/14, Jardim Céu Azul.' },
   ],
   objecoes: [
     { p: 'Administração não é só para quem faz faculdade?', r: 'O técnico é o caminho mais rápido para entrar na área: 24 meses, à noite, focado no que as empresas usam no dia a dia. E se quiser seguir, a faculdade fica mais fácil depois.' },
-    { p: 'Quero abrir meu próprio negócio.', r: 'Então serve: a grade tem empreendedorismo, custos, formação de preços, contabilidade, vendas e marketing, o básico que todo dono de negócio precisa dominar.' },
+    { p: 'Quero abrir meu próprio negócio.', r: '**Então serve:** a grade tem empreendedorismo, custos, formação de preços, contabilidade, vendas e marketing, o básico que todo dono de negócio precisa dominar.' },
     { p: 'Trabalho o dia inteiro.', r: 'As aulas são das 18h50 às 22h20, pensadas para quem trabalha durante o dia.' },
     { p: 'Por que não faculdade?', r: 'Técnico: 24 meses, à noite, foco na prática e já habilita a trabalhar. Faculdade: 4 a 5 anos. Curso livre: semanas, mas não habilita.' },
   ],
@@ -95,30 +131,30 @@ Quer que eu reserve a sua vaga na próxima turma?`,
 };
 
 const ENDERECO = { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'Prédio da Unidade II do Colégio Êxito · Quadra 122 Lote 09/14, Jardim Céu Azul.' };
-const KIT_TEC = { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\nIndique e ganhe: R$ 50,00 por amigo que se matricular.' };
+const KIT_TEC = { icone: 'presente', titulo: 'O que ganho na matrícula?', destaque: 'Kit R$ 253,50 grátis', detalhe: 'Mochila TEC+, apostilas dos módulos, uniforme com o nome do curso, garrafinha e pulseiras.\n**Indique e ganhe:** R$ 50,00 por amigo que se matricular.' };
 
 // Fonte: https://colegioexito.com.br/tec-mais/seguranca-do-trabalho (lido em 10/12/2026).
 const SEGURANCA = {
   modelo: 'seguranca-tecmais',
   link: 'https://colegioexito.com.br/tec-mais/seguranca-do-trabalho',
   chamada: 'Em 24 meses, à noite, a pessoa se forma Técnico(a) em Segurança do Trabalho: evita acidentes, treina equipes e garante que a empresa cumpra as Normas Regulamentadoras.',
-  alerta: 'Não prometa salário nem emprego: R$ 3.909 é a média nacional (CAGED, Salario.com.br 2026), não é garantia.',
+  alerta: '!!Não prometa salário nem emprego!!: R$ 3.909 é a média nacional (CAGED, Salario.com.br 2026), não é garantia.',
   cards: [
     { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '24 meses', detalhe: '1.200 horas\n4 módulos\n24 disciplinas' },
-    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar sem largar o emprego.' },
+    { icone: 'lua', titulo: 'Qual o horário?', destaque: 'À noite', detalhe: 'Das 18h50 às 22h20. Dá para estudar ++sem largar o emprego++.' },
     { icone: 'dinheiro', titulo: 'Quanto custa? Parcelas', destaque: '', detalhe: '' },
-    { icone: 'check', titulo: 'Por que tem vaga?', destaque: 'Exigido por norma', detalhe: 'Pela NR-4, empresas a partir de determinado número de empregados e grau de risco são obrigadas a manter técnicos de segurança no SESMT. Profissão regulamentada pela Lei 7.410/1985.' },
+    { icone: 'check', titulo: 'Por que tem vaga?', destaque: 'Exigido por norma', detalhe: 'Pela NR-4, empresas a partir de determinado número de empregados e grau de risco são ==obrigadas a manter técnicos de segurança== no SESMT. Profissão regulamentada pela Lei 7.410/1985.' },
     { icone: 'maleta', titulo: 'Onde posso trabalhar?', destaque: '8 áreas', detalhe: 'Indústrias\nConstrução civil\nComércio e serviços\nSetor público\nConsultorias\nAmbientes hospitalares\nTransporte e logística\nTreinamentos e palestras' },
     { icone: 'salario', titulo: 'Quanto ganha um técnico?', destaque: 'R$ 3.909', detalhe: 'Média salarial nacional da profissão (dados do CAGED · Salario.com.br, 2026).' },
     { icone: 'mao', titulo: 'Como é a rotina?', destaque: 'Campo, gente e responsabilidade', detalhe: 'DDS com a equipe antes do trabalho começar.\nInspeção de EPIs, andaimes, máquinas e sinalização.\nPermissão para trabalho em altura e espaço confinado.\nTreinamentos de NR, brigada e primeiros socorros.' },
     KIT_TEC,
-    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: 'Instituição credenciada pelo CEE/MEC: habilitação técnica de nível médio, com registro profissional.' },
+    { icone: 'diploma', titulo: 'O diploma vale?', destaque: 'No Brasil todo', detalhe: '==Instituição credenciada pelo CEE/MEC==: habilitação técnica de nível médio, com registro profissional.' },
     { icone: 'livro', titulo: 'O que vai saber fazer?', destaque: '24 disciplinas', detalhe: 'Normas Regulamentadoras na prática\nGerenciamento de riscos\nInvestigação de acidentes\nPlanos de emergência e combate a incêndio\nHigiene ocupacional e ergonomia\nE-Social e legislação' },
     { icone: 'pessoa', titulo: 'Para quem é?', destaque: 'Quem quer liderar', detalhe: 'Quer uma profissão técnica fora da área da saúde.\nJá trabalha em obra, indústria ou logística e quer passar a definir as regras.\nGosta de liderar, ensinar e organizar: treinamentos, DDS, planos de emergência.' },
     ENDERECO,
   ],
   objecoes: [
-    { p: 'Só tem vaga em indústria grande?', r: 'Não. Há demanda em construção civil, comércio, serviços, hospitais, transporte, logística, consultorias e setor público.' },
+    { p: 'Só tem vaga em indústria grande?', r: '**Não.** Há demanda em construção civil, comércio, serviços, hospitais, transporte, logística, consultorias e setor público.' },
     { p: 'Não sou bom em matemática.', r: 'O curso traz o que você precisa, aplicado à prática: cálculos de risco, indicadores e leitura de projetos, explicados passo a passo.' },
     { p: 'Trabalho o dia inteiro.', r: 'As aulas são à noite, das 18h50 às 22h20, pensadas para quem trabalha durante o dia.' },
     { p: 'Por que não faculdade?', r: 'Técnico: 24 meses, à noite, foco na prática e já habilita a trabalhar. Faculdade: 4 a 5 anos. Curso livre: semanas, mas não habilita.' },
@@ -143,7 +179,7 @@ const APH = {
   modelo: 'aph-tecmais',
   link: 'https://colegioexito.com.br/tec-mais/aph',
   chamada: 'Um dia de teoria e prática em Atendimento Pré-Hospitalar, com apostila, lanche, mimo e acesso à TEC Mais Academy com 4 bônus.',
-  alerta: 'Não prometa vaga: o APH é diferencial no currículo (brigada, eventos, escolas, academias, cuidado de idosos).',
+  alerta: '!!Não prometa vaga!!: o APH é diferencial no currículo (brigada, eventos, escolas, academias, cuidado de idosos).',
   cards: [
     { icone: 'dinheiro', titulo: 'Quanto custa?', destaque: 'R$ 149', detalhe: 'Curso completo, com os 4 bônus da plataforma inclusos (sozinhos valem R$ 388). Formas de pagamento com a equipe.' },
     { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '1 dia', detalhe: '08h00 às 17h30\n9h30 de programação\nData da turma pelo WhatsApp' },
@@ -177,7 +213,7 @@ const INJETAVEIS = {
   modelo: 'injetaveis-tecmais',
   link: 'https://colegioexito.com.br/tec-mais/injetaveis',
   chamada: 'Um dia de aprendizado e prática: teoria pela manhã, prática com simuladores à tarde e acesso à TEC Mais Academy com 3 guias bônus.',
-  alerta: 'É curso livre: aplicar injetáveis profissionalmente é de quem tem registro no conselho (COREN ou CRF). Não prometa certificado sem confirmar com a coordenação.',
+  alerta: '!!É curso livre!!: aplicar injetáveis profissionalmente é de quem tem registro no conselho (COREN ou CRF). Não prometa certificado sem confirmar com a coordenação.',
   cards: [
     { icone: 'relogio', titulo: 'Quanto tempo dura?', destaque: '1 dia', detalhe: '08h00 às 17h30\n9h30 de programação\nData da turma pelo WhatsApp' },
     { icone: 'dinheiro', titulo: 'Quanto custa?', destaque: '', detalhe: '' },
@@ -185,7 +221,7 @@ const INJETAVEIS = {
     { icone: 'livro', titulo: 'O que vai aprender?', destaque: 'EV · IV · IM · SC · ID', detalhe: 'Biossegurança\nAnatomia e fisiologia\nÉtica e aspectos legais\nComunicação com o paciente\nCuidados pós-procedimento\nTécnicas de administração' },
     { icone: 'presente', titulo: 'O que está incluso?', destaque: '3 guias bônus', detalhe: 'Apostila impressa, kit de materiais e simuladores, lanche e mimo da turma.\nTEC Mais Academy: Guia de Cálculo de Medicamentos, Guia Visual da Prática e Guia de Oportunidades Profissionais.' },
     { icone: 'pessoa', titulo: 'Quem dá a aula?', destaque: 'Enfermeira Ketiusse', detalhe: 'Ketiusse Sanay Ribeiro de Morais. Graduação em Enfermagem (FALOG); pós em Docência e em UTI, cursando.' },
-    { icone: 'diploma', titulo: 'Preciso ser da saúde?', destaque: 'Não para fazer', detalhe: 'O curso aprofunda cálculo, preparo e biossegurança. Para aplicar profissionalmente, precisa de registro no COREN ou CRF.' },
+    { icone: 'diploma', titulo: 'Preciso ser da saúde?', destaque: 'Não para fazer', detalhe: 'O curso aprofunda cálculo, preparo e biossegurança. Para aplicar profissionalmente, !!precisa de registro no COREN ou CRF!!.' },
     { icone: 'pino', titulo: 'Onde fica?', destaque: 'Valparaíso de Goiás', detalhe: 'TEC Mais Cursos Técnicos · Quadra 122, Jardim Céu Azul · CEP 72871-075.' },
   ],
   objecoes: [
@@ -234,7 +270,7 @@ const primeiroNome = (l) => String(l?.nome || '').replace(/^\[.*?\]\s*/, '').spl
 /** Mensagem pronta para o lead, com {nome}, {eu}, {curso} e {link} trocados. */
 export function mensagem(l, m = material(l?.cursoId)) {
   if (!m?.mensagem) return '';
-  return m.mensagem.replace(/\{nome\}/gi, primeiroNome(l)).replace(/\{eu\}/gi, myName() || 'a equipe').replace(/\{curso\}/gi, courseName(l.cursoId))
+  return paraWhats(m.mensagem).replace(/\{nome\}/gi, primeiroNome(l)).replace(/\{eu\}/gi, myName() || 'a equipe').replace(/\{curso\}/gi, courseName(l.cursoId))
     .replace(/\{link\}/gi, m.link || '').replace(/\n{3,}/g, '\n\n').trim();
 }
 export function waMaterial(l, m) {
@@ -246,9 +282,9 @@ export function waMaterial(l, m) {
 function detalheHTML(t) {
   const ls = String(t || '').split('\n').map((x) => x.trim()).filter(Boolean);
   if (!ls.length) return '';
-  if (ls.length > 1 && ls.every((x) => x.length <= 32)) return `<p class="mc-tags">${ls.map((x) => `<span>${esc(x)}</span>`).join('')}</p>`;
-  if (ls.length === 1) return `<p class="mc-det">${esc(ls[0])}</p>`;
-  return `<ul class="mc-list">${ls.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  if (ls.length > 1 && ls.every((x) => semMarca(x).length <= 32)) return `<p class="mc-tags">${ls.map((x) => `<span>${marcar(x)}</span>`).join('')}</p>`;
+  if (ls.length === 1) return `<p class="mc-det">${marcar(ls[0])}</p>`;
+  return `<ul class="mc-list">${ls.map((x) => `<li>${marcar(x)}</li>`).join('')}</ul>`;
 }
 function cardHTML(c, cursoId) {
   const falta = !c.destaque && !c.detalhe;
@@ -256,7 +292,7 @@ function cardHTML(c, cursoId) {
   return `<article class="mc${falta ? ' mc-falta' : ''}${cor}">
     <header><span class="mc-ic">${ICON[c.icone] || ICON.check}</span><h4>${esc(c.titulo)}</h4></header>
     ${falta ? `<p class="mc-vazio">Falta preencher.${cursoId ? ` <button type="button" class="link" data-material="${esc(cursoId)}">Preencher</button>` : ''}</p>` : ''}
-    ${c.destaque ? `<p class="mc-dest">${esc(c.destaque)}</p>` : ''}
+    ${c.destaque ? `<p class="mc-dest">${marcar(c.destaque)}</p>` : ''}
     ${detalheHTML(c.detalhe)}
   </article>`;
 }
@@ -268,7 +304,7 @@ export function painelMaterial(l) {
   const wa = waMaterial(l, m);
   return `<section class="dial-mat" aria-label="Material do curso">
     <header class="mt-head">
-      <div><p class="mt-kicker">Material do curso${m.salvo ? '' : ' · modelo da página'}</p><h3>${esc(courseName(l.cursoId))}</h3>${m.chamada ? `<p class="mt-chamada">${esc(m.chamada)}</p>` : ''}</div>
+      <div><p class="mt-kicker">Material do curso${m.salvo ? '' : ' · modelo da página'}</p><h3>${esc(courseName(l.cursoId))}</h3>${m.chamada ? `<p class="mt-chamada">${marcar(m.chamada)}</p>` : ''}</div>
       <div class="mt-acoes">
         ${wa ? `<a class="btn sm primary" href="${esc(wa)}" target="_blank" rel="noopener" data-wa-mat="${esc(l.id)}">Mandar resumo no WhatsApp</a>` : ''}
         ${m.mensagem ? `<button type="button" class="btn sm" data-copiar-material="${esc(l.id)}">Copiar resumo</button>` : ''}
@@ -276,9 +312,9 @@ export function painelMaterial(l) {
         ${l.cursoId ? `<button type="button" class="btn sm ghost" data-material="${esc(l.cursoId)}">Editar</button>` : ''}
       </div>
     </header>
-    ${m.alerta ? `<p class="mt-alerta">${esc(m.alerta)}</p>` : ''}
+    ${m.alerta ? `<p class="mt-alerta">${marcar(m.alerta)}</p>` : ''}
     <div class="mc-grid">${(m.cards || []).map((c) => cardHTML(c, l.cursoId)).join('')}</div>
-    ${m.objecoes?.length ? `<h4 class="mt-sub">Se o lead disser…</h4><div class="mc-grid obj">${m.objecoes.map((o) => `<article class="mc mc-obj"><h4>“${esc(o.p)}”</h4><p class="mc-det">${esc(o.r)}</p></article>`).join('')}</div>` : ''}
+    ${m.objecoes?.length ? `<h4 class="mt-sub">Se o lead disser…</h4><div class="mc-grid obj">${m.objecoes.map((o) => `<article class="mc mc-obj"><h4>“${esc(o.p)}”</h4><p class="mc-det">${marcar(o.r)}</p></article>`).join('')}</div>` : ''}
   </section>`;
 }
 
@@ -303,7 +339,7 @@ function precoHTML(p) {
 /** Resumo do curso para copiar fora de um lead: {nome} fica como [nome] para trocar na hora. */
 export function mensagemCurso(cursoId, m = material(cursoId)) {
   if (!m?.mensagem) return '';
-  return m.mensagem.replace(/\{nome\}/gi, '[nome]').replace(/\{eu\}/gi, myName() || '[seu nome]').replace(/\{curso\}/gi, courseName(cursoId))
+  return paraWhats(m.mensagem).replace(/\{nome\}/gi, '[nome]').replace(/\{eu\}/gi, myName() || '[seu nome]').replace(/\{curso\}/gi, courseName(cursoId))
     .replace(/\{link\}/gi, m.link || '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -323,16 +359,16 @@ export function painelCurso(cursoId, { editar = false } = {}) {
   if (!m && !precos.length) return `<section class="dial-mat kit-mat"><p class="mt-kicker">Material do curso</p><p class="muted">Este curso ainda não tem material.${editar ? ` <button type="button" class="link" data-material="${esc(cursoId)}">Criar agora</button>` : ' Peça para a coordenação cadastrar.'}</p></section>`;
   return `<section class="dial-mat kit-mat" aria-label="Material do curso">
     <header class="mt-head">
-      <div><p class="mt-kicker">Material do curso${m && !m.salvo ? ' · modelo da página' : ''}</p><h3>${esc(courseName(cursoId))}</h3>${m?.chamada ? `<p class="mt-chamada">${esc(m.chamada)}</p>` : ''}</div>
+      <div><p class="mt-kicker">Material do curso${m && !m.salvo ? ' · modelo da página' : ''}</p><h3>${esc(courseName(cursoId))}</h3>${m?.chamada ? `<p class="mt-chamada">${marcar(m.chamada)}</p>` : ''}</div>
       <div class="mt-acoes">
         ${m?.mensagem ? `<button type="button" class="btn sm primary" data-copiar-curso="${esc(cursoId)}">${ICON.copy} Copiar resumo para o WhatsApp</button>` : ''}
         ${m?.link ? `<a class="btn sm ghost" href="${esc(m.link)}" target="_blank" rel="noopener">Página do curso</a>` : ''}
         ${editar ? `<button type="button" class="btn sm ghost" data-material="${esc(cursoId)}">Editar</button>` : ''}
       </div>
     </header>
-    ${m?.alerta ? `<p class="mt-alerta">${esc(m.alerta)}</p>` : ''}
+    ${m?.alerta ? `<p class="mt-alerta">${marcar(m.alerta)}</p>` : ''}
     ${pecas.length ? `<div class="mc-grid mc-colagem">${pecas.join('')}</div>` : ''}
-    ${m?.objecoes?.length ? `<h4 class="mt-sub">Se o lead disser…</h4><div class="mc-grid obj">${m.objecoes.map((o) => `<article class="mc mc-obj"><h4>“${esc(o.p)}”</h4><p class="mc-det">${esc(o.r)}</p></article>`).join('')}</div>` : ''}
+    ${m?.objecoes?.length ? `<h4 class="mt-sub">Se o lead disser…</h4><div class="mc-grid obj">${m.objecoes.map((o) => `<article class="mc mc-obj"><h4>“${esc(o.p)}”</h4><p class="mc-det">${marcar(o.r)}</p></article>`).join('')}</div>` : ''}
   </section>`;
 }
 
@@ -366,6 +402,7 @@ export function materialDialog(curso, onSaved) {
     title: 'Material de matrícula · ' + curso.nome, wide: true, saveLabel: 'Salvar material',
     html: `<h3 class="form-sec">Cards: o que o lead pergunta</h3>
       <p class="hint">Um card por pergunta. O destaque é o que o vendedor fala primeiro; o detalhe completa.</p>
+      ${barraMarcacao()}
       <ol class="me-list" id="me-list"></ol>
       <div class="row-actions"><button type="button" class="btn sm" data-me-add>+ Novo card</button><span class="grow"></span>${mod ? `<button type="button" class="btn sm ghost" data-modelo>Preencher com o modelo: ${esc(mod.nome)}</button>` : ''}</div>`,
     fields: [
@@ -397,6 +434,7 @@ export function materialDialog(curso, onSaved) {
           toast('Modelo aplicado. Preencha o card de valores e salve.');
         }
       });
+      ligarMarcacao(d);
       d._lerCards = ler;
     },
     onSave: (d) => {

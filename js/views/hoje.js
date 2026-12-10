@@ -7,7 +7,7 @@ import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
 import { metas } from './placar.js';
-import { painelCurso, mensagemCurso, materialDialog, material, precosCurso } from '../material.js';
+import { painelCurso, mensagemCurso, materialDialog, material, precosCurso, marcar, paraWhats, barraMarcacao, ligarMarcacao } from '../material.js';
 
 export const CATS = [
   ['abertura', 'Abertura da ligação'],
@@ -63,7 +63,7 @@ export function render() {
     ${q ? '' : `<nav class="hj-cats" role="tablist">${CATS.map(([id, nome]) => `<button type="button" role="tab" data-cat="${id}" aria-selected="${id === cat}">${nome}<span>${lista.filter((r) => r.cat === id).length}</span></button>`).join('')}</nav>`}
     <div class="hj-scripts">${vis.length ? vis.map((r) => `<article class="hj-sc">
       <header><b>${esc(r.titulo)}</b>${gestor() ? `<button class="btn sm ghost" data-edit="${esc(r.id)}">Editar</button>` : ''}</header>
-      <p>${esc(r.texto).replace(/\[([^\]]+)\]/g, '<mark>[$1]</mark>').replace(/\n/g, '<br>')}</p>
+      <p>${marcar(r.texto).replace(/\[([^\]]+)\]/g, '<mark class="mk-var">[$1]</mark>').replace(/\n/g, '<br>')}</p>
       <button class="btn sm" data-copiar="${esc(r.id)}">${ICON.copy} Copiar</button></article>`).join('') : '<p class="muted">Nada aqui ainda.</p>'}</div>
     <p class="hint">O que está entre [colchetes] você troca na hora pelo nome, curso e data.</p>
   </section>`;
@@ -103,10 +103,12 @@ function novoCurso(ctx) {
 function editar(r, ctx) {
   openDialog({
     title: r ? 'Editar roteiro' : 'Novo roteiro', wide: true,
+    html: barraMarcacao(),
+    onOpen: (f, d) => ligarMarcacao(d),
     fields: [
       { name: 'titulo', label: 'Título', value: r?.titulo, required: true, full: true },
       { name: 'cat', label: 'Categoria', type: 'select', options: CATS, value: r?.cat || cat, full: true },
-      { name: 'texto', label: 'Texto', type: 'textarea', rows: 8, value: r?.texto, required: true, full: true, hint: 'Use [colchetes] para o que muda: [nome], [curso], [data].' },
+      { name: 'texto', label: 'Texto', type: 'textarea', rows: 8, value: r?.texto, required: true, full: true, hint: 'Use [colchetes] para o que muda: [nome], [curso], [data]. Marque o que o vendedor não pode esquecer de falar.' },
     ],
     onSave: (d) => {
       const lista = roteiros().slice();
@@ -124,7 +126,7 @@ export function mount(root, ctx) {
     if (b.dataset.copiarCurso) { const t = mensagemCurso(b.dataset.copiarCurso); return t ? copyText(t, b) : toast('Este curso ainda não tem resumo.', 'warn'); }
     if (b.dataset.material) return materialDialog(store.get('courses', b.dataset.material), () => ctx.refresh());
     if (b.dataset.cat) { cat = b.dataset.cat; return ctx.refresh(); }
-    if (b.dataset.copiar) { const r = roteiros().find((x) => x.id === b.dataset.copiar); if (r) copyText(r.texto); return; }
+    if (b.dataset.copiar) { const r = roteiros().find((x) => x.id === b.dataset.copiar); if (r) copyText(paraWhats(r.texto)); return; }
     if (b.dataset.edit) return editar(roteiros().find((x) => x.id === b.dataset.edit), ctx);
     if (b.dataset.act === 'novo') return editar(null, ctx);
     if (b.dataset.act === 'novo-curso') return novoCurso(ctx);
