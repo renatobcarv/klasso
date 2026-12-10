@@ -2642,3 +2642,7 @@ body { background: #000 radial-gradient(rgb(255 255 255 / .045) 1px, transparent
   .kit-mat .mc-grid > .mc { grid-column: auto !important; grid-row: auto !important; }
   .kit-mat .mc-colagem > .mc:nth-child(1) .mc-dest { font-size: 26px; }
 }
+.kit-cursos .kit-add { border-style: dashed; }
+.kit-cursos .kit-cfg { align-self: center; margin-left: 4px; font-size: 13px; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 3px; }
+.kit-vazio { padding: 28px; display: grid; gap: 10px; justify-items: start; }
+.kit-vazio .muted { max-width: 60ch; }
