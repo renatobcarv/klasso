@@ -8,6 +8,7 @@ import { auth } from '../auth.js';
 import { isFull } from '../access.js';
 import { metas } from './placar.js';
 import { ETAPAS, GATILHOS, FONTES } from '../conducao.js';
+import { linhaAgora } from '../rotina.js';
 import { painelCurso, mensagemCurso, materialDialog, material, precosCurso, marcar, paraWhats, barraMarcacao, ligarMarcacao } from '../material.js';
 
 export const CATS = [
@@ -51,7 +52,7 @@ function topo() {
   const m = metas();
   return `<section class="card hj-meta"><div><p class="hj-k">Sua meta de hoje</p>
       <h2>${m.ligacoes} ligações · ${m.atencao} com atenção · ${m.matriculas} matrícula${m.matriculas === 1 ? '' : 's'}</h2>
-      <p class="muted">Material do curso e scripts abaixo. Lance cada ligação no placar na hora.</p></div>
+      ${linhaAgora() || '<p class="muted">Monte sua rotina em <a href="#arsenal">Meu Perfil</a> e coloque no calendário do celular.</p>'}</div>
     <a class="btn primary" href="#placar">Abrir o placar ${ICON.arrow}</a></section>`;
 }
 
