@@ -30,8 +30,8 @@ const ESCREVE = {
 export const podeEscrever = (role, coll) => !role || !ESCREVE[role] || ESCREVE[role].includes(coll);
 export const AREA = {
   social: { nome: 'Conteúdo', telas: ['placar', 'hoje', 'pauta', 'calendario', 'chat', 'arsenal', 'config'] },
-  sales: { nome: 'Vendas', telas: ['placar', 'hoje', 'conversas', 'funil', 'matriculas', 'time', 'chat', 'arsenal', 'config'] },
-  support: { nome: 'Atendimento', telas: ['placar', 'hoje', 'conversas', 'funil', 'matriculas', 'chat', 'arsenal', 'config'] },
+  sales: { nome: 'Vendas', telas: ['placar', 'hoje', 'caderno', 'conversas', 'funil', 'matriculas', 'time', 'chat', 'arsenal', 'config'] },
+  support: { nome: 'Atendimento', telas: ['placar', 'hoje', 'caderno', 'conversas', 'funil', 'matriculas', 'chat', 'arsenal', 'config'] },
   analyst: { nome: 'Análise', telas: ['placar', 'hoje', 'relatorios', 'chat', 'arsenal', 'config'] },
   leitura: { nome: 'Leitura', telas: ['placar', 'hoje', 'arsenal', 'config'] },
 };
