@@ -18,7 +18,7 @@ const PLANO_NOME = { start: 'Start', local: 'Essencial', pro: 'Escola', agencia:
 
 export function renderPlano() {
   if (!admin()) return '';
-  return `<section class="card saas" id="saas-plano"><header class="card-head"><div><h2>Seu plano</h2><p class="muted">${esc(org().nome || '')}</p></div><a class="btn sm primary" href="/planos" target="_blank" rel="noopener">Ver planos</a></header>
+  return `<section class="card saas" id="saas-plano"><header class="card-head"><div><h2>Seu plano</h2><p class="muted">${esc(org().nome || '')}</p></div></header>
     <div id="saas-trial"></div>
     <div id="saas-uso"><p class="empty-sm">Carregando…</p></div></section>
   ${WHITELABEL ? render() : ''}`;
