@@ -27,11 +27,13 @@ import * as arsenal from './views/arsenal.js';
 import * as automacoes from './views/automacoes.js';
 import * as conversas from './views/conversas.js';
 import * as placar from './views/placar.js';
+import * as caderno from './views/caderno.js';
 
 const ALL_VIEWS = [
   // Menu organizado pelo trabalho (Vender, Divulgar, Gerir), não pelo módulo. "Kit de Vendas" (rota hoje) é a tela inicial.
   { id: 'placar', label: 'Placar do dia', title: ['Placar', 'do', '*dia'], kicker: 'Metas diárias do time', mod: placar, group: '', noPeriod: true },
   { id: 'hoje', label: 'Kit de Vendas', title: ['Kit de', '*vendas'], kicker: 'Material do curso, preços e scripts', mod: hoje, group: '', noPeriod: true },
+  { id: 'caderno', label: 'Caderno de Atendimento', title: ['Caderno de', '*atendimento'], kicker: 'Ficha, metas e acompanhamento', mod: caderno, group: '', noPeriod: true },
   { id: 'conversas', label: 'Conversas', title: ['*Conversas'], kicker: 'WhatsApp da escola', mod: conversas, group: 'Vender', noPeriod: true, oculto: true },
   { id: 'funil', label: 'Funil', title: ['Funil', '*comercial'], kicker: 'Do WhatsApp à matrícula', mod: funil, group: 'Vender', oculto: true },
   { id: 'matriculas', label: 'Matrículas', title: ['*Matrículas'], kicker: 'Quem comprou', mod: matriculas, group: 'Vender', oculto: true },
@@ -200,9 +202,9 @@ function navHTML() {
   $('#nav').innerHTML = abertos.filter((g) => g !== 'Sistema').map(grupo).join('')
     + (mais.length ? `<details class="nav-mais"><summary>Mais áreas</summary>${mais.map(grupo).join('')}</details>` : '')
     + (abertos.includes('Sistema') ? grupo('Sistema') : '');
-  const porPapel = { social: ['placar', 'pauta', 'calendario', 'chat'], sales: ['placar', 'hoje', 'time', 'chat'], support: ['placar', 'hoje', 'time', 'chat'] };
+  const porPapel = { social: ['placar', 'pauta', 'calendario', 'chat'], sales: ['placar', 'hoje', 'caderno', 'chat'], support: ['placar', 'hoje', 'caderno', 'chat'] };
   const atalhos = (porPapel[auth.member?.role] || ['placar', 'hoje', 'time', 'chat']).filter((id) => VIEWS.some((v) => v.id === id)).slice(0, 4);
-  const nomeCurto = (id) => ({ placar: 'Placar', time: 'Time', metas: 'Metas', arsenal: 'Perfil', hoje: 'Kit', conversas: 'Conversas', funil: 'Funil', matriculas: 'Matrículas', painel: 'Números', pauta: 'Pauta', calendario: 'Agenda', chat: 'Chat' }[id] || id);
+  const nomeCurto = (id) => ({ placar: 'Placar', time: 'Time', metas: 'Metas', arsenal: 'Perfil', hoje: 'Kit', caderno: 'Caderno', conversas: 'Conversas', funil: 'Funil', matriculas: 'Matrículas', painel: 'Números', pauta: 'Pauta', calendario: 'Agenda', chat: 'Chat' }[id] || id);
   $('#bottom-nav').innerHTML = atalhos.map((id) => `<a href="#${id}" data-view="${id}">${ICON[id] || ICON.painel}<span>${nomeCurto(id)}</span></a>`).join('') + `<button type="button" id="bn-menu">${ICON.menu}<span>Menu</span></button>`;
   $('#bn-menu').addEventListener('click', () => $('#app').classList.toggle('nav-open'));
 }
