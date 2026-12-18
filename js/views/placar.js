@@ -7,6 +7,8 @@ import { esc, num, brl, brl2, pct, today, addDays, fmtDateLong, fmtDow, sum, div
 import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
+import { fichaPendencias } from '../leads.js';
+import { courseName } from '../metrics.js';
 import { tipos, tiposOpts, nomeTipo, PERIODOS } from '../tipos.js';
 import { confete, tocar, vibrar, faisca, sequencia, ontem, selosDe, SELOS, somLigado, alternarSom, MEDALHA, CHAMA } from './placar-fx.js';
 
@@ -331,16 +333,25 @@ function matriculaDialog(ctx, idx) {
   const r = meu(today());
   const atual = idx != null ? r.matriculas[idx] : null;
   const ps = produtos();
+  // Ficha obrigatória: cada matrícula do placar aponta para uma ficha do Caderno de Atendimento.
+  const usadas = new Set(store.all(COLL).flatMap((x) => (x.matriculas || []).map((m) => m.fichaId)).filter(Boolean));
+  const fichas = store.all('leads').filter((l) => l.ficha && l.etapa !== 'perdido' && (!usadas.has(l.id) || l.id === atual?.fichaId))
+    .sort((a, b) => (b.ficha.consultorId === euId()) - (a.ficha.consultorId === euId()) || String(b.ficha.atualizado || '').localeCompare(String(a.ficha.atualizado || ''))).slice(0, 150);
+  const exigir = !atual || !!atual.fichaId;
+  if (!atual && !fichas.length) {
+    return openDialog({ title: 'Falta a ficha de atendimento', html: '<p>Matrícula só entra no placar com a ficha do Caderno de Atendimento preenchida.</p><p class="hint">Abra o caderno, preencha a ficha do aluno e volte aqui.</p>', saveLabel: 'Abrir o caderno', onSave: () => { location.hash = '#caderno?nova=1'; } });
+  }
   openDialog({
     title: atual ? 'Ajustar matrícula' : 'Registrar matrícula',
     fields: [
+      ...(exigir ? [{ name: 'fichaId', label: 'Ficha do aluno', type: 'select', required: true, full: true, value: atual?.fichaId || '', options: [['', 'Escolha a ficha do Caderno'], ...fichas.map((l) => [l.id, `${l.nome || 'Sem nome'}${l.cursoId ? ' · ' + courseName(l.cursoId) : ''}${fichaPendencias(l).length ? ' (incompleta)' : ''}`])], hint: 'Obrigatória. Sem ficha, a matrícula não entra.' }] : []),
       { name: 'produtoId', label: 'Curso / plano', type: 'select', options: [['', ps.length ? 'Escolha o curso' : 'Sem plano cadastrado'], ...ps.map((p) => [p.id, p.nome + (p.parcelas ? ` · ${p.parcelas}x` : '')])], value: atual?.produtoId || '', full: true },
       { name: 'tipo', label: 'Tipo', type: 'select', options: tiposOpts(), value: atual ? tipoDe(atual) : tipoProduto(null), full: true },
       { name: 'valorDia', label: 'Valor pago hoje (R$)', type: 'number', value: atual?.valorDia, hint: 'Entrada, taxa de matrícula ou valor à vista.' },
       { name: 'parcelas', label: 'Parcelas', type: 'number', value: atual?.parcelas },
       { name: 'mensalidade', label: 'Valor da parcela (R$)', type: 'number', value: atual?.mensalidade },
     ],
-    html: '<p class="hint">Sem nome nem telefone do aluno: aqui só entra o número. Os planos (ex.: Técnico em Enfermagem, 28 parcelas) são cadastrados em Configurações › Produtos.</p>',
+    html: '<p class="hint">O aluno vem da ficha do Caderno de Atendimento. Os planos (ex.: Técnico em Enfermagem, 28 parcelas) são cadastrados em Configurações › Produtos.</p>',
     onOpen: (form) => {
       form.querySelector('[name=produtoId]').addEventListener('change', (e) => {
         const p = store.get('products', e.target.value); if (!p) return;
@@ -349,9 +360,15 @@ function matriculaDialog(ctx, idx) {
       });
     },
     onSave: (d) => {
+      if (exigir) {
+        const lf = store.get('leads', d.fichaId);
+        if (!lf) { toast('Escolha a ficha do aluno.', 'bad'); return false; }
+        const pend = fichaPendencias(lf);
+        if (pend.length) { toast('Ficha de ' + (lf.nome || 'aluno') + ' incompleta: ' + pend.join(' · '), 'bad'); return false; }
+      }
       if ([d.valorDia, d.parcelas, d.mensalidade].some((v) => (v ?? 0) < 0)) { toast('Valores não podem ser negativos.', 'bad'); return false; }
       const p = store.get('products', d.produtoId);
-      const x = { produtoId: d.produtoId || '', produto: p?.nome || nomeTipo(d.tipo || 'rapido'), tipo: d.tipo || tipos()[0].id, valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
+      const x = { ...(exigir ? { fichaId: d.fichaId, aluno: store.get('leads', d.fichaId)?.nome || '' } : {}), produtoId: d.produtoId || '', produto: p?.nome || nomeTipo(d.tipo || 'rapido'), tipo: d.tipo || tipos()[0].id, valorDia: d.valorDia || 0, parcelas: d.parcelas || 0, mensalidade: d.mensalidade || 0, em: atual?.em || new Date().toISOString() };
       x.contrato = contratoDe(x);
       const mats = [...(r.matriculas || [])];
       if (atual) mats[idx] = x; else mats.push(x);

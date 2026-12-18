@@ -8,7 +8,7 @@ import { store } from '../store.js';
 import { esc, today, fmtDate, uid, phoneKey, brl } from '../util.js';
 import { ICON, toast, openDialog } from '../ui.js';
 import { ORIGENS, courseName } from '../metrics.js';
-import { myName, matriculaDialog, pipeline } from '../leads.js';
+import { myName, matriculaDialog, pipeline, fichaPendencias } from '../leads.js';
 import { material, precosCurso, semMarca } from '../material.js';
 import { auth } from '../auth.js';
 
@@ -108,7 +108,15 @@ function novaFicha(preset = {}) {
 }
 
 // ---------- Render ----------
-export function render() {
+export function render(ctx = {}) {
+  // Links vindos do bloqueio de matrícula: #caderno?ficha=ID ou #caderno?nova=1&curso=ID
+  const prm = ctx.params || {};
+  if (prm.ficha || prm.nova) {
+    aba = 'ficha';
+    if (prm.ficha && store.get('leads', prm.ficha)) fichaId = prm.ficha;
+    else if (prm.nova && !store.bloqueado?.('leads')) { fichaId = novaFicha(); if (prm.curso) { const l = store.get('leads', fichaId); store.put('leads', { ...l, cursoId: prm.curso, ficha: { ...l.ficha, cursoId: prm.curso } }); } }
+    prm.ficha = ''; prm.nova = ''; history.replaceState(null, '', '#caderno');
+  }
   const nav = `<nav class="kit-abas" role="tablist" aria-label="Caderno">${ABAS.map(([id, n]) => `<button type="button" role="tab" data-cab="${id}" aria-selected="${id === aba}">${n}</button>`).join('')}</nav>`;
   if (aba === 'mes') return nav + mesHTML();
   if (aba === 'metas') return nav + metasHTML();
@@ -169,13 +177,17 @@ function totalInv(f, lado) {
   return INVEST.reduce((s, [k, , parc]) => s + (parc ? num(f[`${lado}_${k}_n`]) * num(f[`${lado}_${k}_v`]) : num(f[`${lado}_${k}`])), 0);
 }
 
+function pendHTML(l) {
+  const p = fichaPendencias(l);
+  return p.length ? `<b>Para liberar a matrícula:</b> ${p.map(esc).join(' · ')}` : '<b class="ok">Ficha pronta para registrar a matrícula.</b>';
+}
 function fichaHTML(l) {
   const f = l.ficha || {};
   const bloqueado = store.bloqueado?.('leads');
   return `<div class="cad-ficha" data-ficha="${esc(l.id)}"${bloqueado ? ' data-ro' : ''}>
     <header class="cad-ficha-top card">
       <button type="button" class="btn sm ghost" data-cact="voltar">${ICON.left || '‹'} Fichas</button>
-      <div><p class="hj-k">Ficha de orientação profissional</p><h2 data-titulo>${esc(f.nome || l.nome || 'Novo atendimento')}</h2><p class="muted"><span data-salvo>Salva sozinha</span> · <span data-prog>${progresso(f)}%</span> preenchida</p></div>
+      <div><p class="hj-k">Ficha de orientação profissional</p><h2 data-titulo>${esc(f.nome || l.nome || 'Novo atendimento')}</h2><p class="muted"><span data-salvo>Salva sozinha</span> · <span data-prog>${progresso(f)}%</span> preenchida</p>${l.etapa === 'matriculado' ? '' : `<p class="cad-pend" data-pend>${pendHTML(l)}</p>`}</div>
       <div class="row-actions"><button type="button" class="btn sm" data-cact="imprimir">Imprimir</button>${l.etapa === 'matriculado' ? '<span class="cad-f-st ok">Matriculado</span>' : '<button type="button" class="btn sm primary" data-cact="matricular">Registrar matrícula</button>'}</div>
     </header>
 
@@ -305,6 +317,7 @@ function salvarFicha(root) {
   const p = wrap.querySelector('[data-prog]'); if (p) p.textContent = progresso(f) + '%';
   const t = wrap.querySelector('[data-titulo]'); if (t) t.textContent = f.nome || 'Novo atendimento';
   ['inv', 'cred'].forEach((lado) => { const el = wrap.querySelector(`[data-total="${lado}"]`); if (el) el.textContent = brl(totalInv(f, lado)); });
+  const pd = wrap.querySelector('[data-pend]'); if (pd) pd.innerHTML = pendHTML(store.get('leads', l.id));
   wrap.querySelectorAll('.cad-qs li').forEach((li, i) => li.classList.toggle('ok', !vazio(f['q' + i])));
 }
 function salvarMes(root, ctx, redesenhar = false) {
