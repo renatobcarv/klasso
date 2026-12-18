@@ -1,4 +1,4 @@
-// Configurações do assinante: conta, escola, vendas, equipe, plano, integrações, dados e privacidade.
+// Configurações do assinante: conta, escola, vendas, equipe, integrações, dados e privacidade.
 
 import { store, dump, COLLECTIONS } from '../store.js';
 import { esc, $, $$, today, addDays, brl, uid, weekStart, monthStart } from '../util.js';
@@ -16,7 +16,7 @@ import { materialDialog } from '../material.js';
 
 
 // Abas das Configurações, do ponto de vista de quem assina o Klasso.
-const ABAS = [['conta', 'Conta'], ['escola', 'Escola'], ['vendas', 'Vendas'], ['equipe', 'Equipe'], ['plano', 'Plano'], ['integracoes', 'Integrações'], ['dados', 'Dados e privacidade']];
+const ABAS = [['conta', 'Conta'], ['escola', 'Escola'], ['vendas', 'Vendas'], ['equipe', 'Equipe'], ['integracoes', 'Integrações'], ['dados', 'Dados e privacidade']];
 let aba = 'conta';
 
 export function render(ctx = {}) {
@@ -78,7 +78,6 @@ export function render(ctx = {}) {
 
   P.equipe = isSb ? team(isAdmin) : `<section class="card"><header class="card-head"><div><h2>Equipe</h2></div></header><p class="note">Para convidar o time, <a href="/?cadastro=1">crie sua conta</a>. Cada pessoa entra com o próprio login e vê só o que o perfil dela permite.</p></section>`;
 
-  P.plano = isSb ? saas.renderPlano() : `<section class="card"><header class="card-head"><div><h2>Plano</h2></div></header><p class="note">Teste grátis por 7 dias, sem cartão. <a href="/planos" target="_blank" rel="noopener">Ver planos</a></p></section>`;
 
   P.integracoes = `
   <section class="card"><header class="card-head"><div><h2>Ferramentas de IA</h2><p class="muted">O que a IA já faz no Klasso e o que vem por aí. Marque o que você quer usar: isso define a nossa fila de integrações</p></div></header>
@@ -106,7 +105,7 @@ export function render(ctx = {}) {
     ${isAdmin ? '<details class="more"><summary>Zona de perigo</summary><div class="inner"><p class="note">Apaga todos os dados da escola (leads, campanhas, calendário, metas e relatórios). Exporte um backup antes.</p><button class="btn danger" data-cfg="wipe">Apagar todos os dados da escola</button></div></details>' : ''}
   </section>`;
 
-  const visiveis = ABAS.filter(([id]) => isAdmin || !['plano', 'integracoes'].includes(id));
+  const visiveis = ABAS.filter(([id]) => isAdmin || id !== 'integracoes');
   if (!visiveis.some(([id]) => id === aba)) aba = 'conta';
   return `<div class="cfg">
     <nav class="cfg-nav" role="tablist" aria-label="Configurações">${visiveis.map(([id, nome]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${id === aba}">${nome}</button>`).join('')}</nav>
@@ -151,7 +150,7 @@ export function convidarDialog(root, cargos = null) {
     ],
     onSave: (d) => {
       auth.client.rpc('create_invite', { p_org: auth.org.id, p_role: d.role, p_email: d.email || null, p_nome: d.nome || null, p_usos: Number(d.usos), p_dias: Number(d.dias) }).then(({ data, error }) => {
-        if (error) { toast(/plan limit/.test(error.message) ? 'Seu plano chegou ao limite de usuários. Mude de plano para convidar mais.' : error.message, 'bad'); return; }
+        if (error) { toast(/plan limit/.test(error.message) ? 'Limite de usuários da conta atingido.' : error.message, 'bad'); return; }
         if (cargos && d.nome && !store.all('team').some((m) => (m.nome || '').trim().toLowerCase() === d.nome.trim().toLowerCase())) store.put('team', { nome: d.nome, funcao: d.funcao, email: d.email || '', ativo: true, convite: data.code });
         conviteGerado(data, d); if (root) loadConvites(root);
       });

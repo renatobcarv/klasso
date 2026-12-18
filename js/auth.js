@@ -46,7 +46,7 @@ function screen(inner) {
       <p class="ab-foot">Campanha real da TEC Mais Valparaíso · 26/09 a 25/10</p>
     </aside>
     <section class="auth-pane"><div class="auth-card">${LOGO}${inner}</div>
-      <p class="auth-foot"><a href="/vendas">Conhecer o Klasso</a> · <a href="/planos">Planos</a> · <a href="termos.html" target="_blank" rel="noopener">Termos</a> · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p></section>`;
+      <p class="auth-foot"><a href="/vendas">Conhecer o Klasso</a> · <a href="termos.html" target="_blank" rel="noopener">Termos</a> · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></p></section>`;
   return root;
 }
 function msg(root, text, kind = 'bad') { const el = $('.auth-msg', root); el.textContent = text; el.className = 'auth-msg ' + kind; el.hidden = !text; }
@@ -142,7 +142,7 @@ function loginView(resolve, notice = '') {
 function signupView(resolve, pre = {}) {
   const plano = PLANOS[qs.get('plano')] ? qs.get('plano') : '';
   const root = screen(`
-    <h1>${pre.convite ? 'Criar sua conta' : 'Teste grátis por 7 dias'}</h1><p class="auth-sub">${pre.convite ? 'Depois você entra direto no time.' : 'Sem cartão. Leva menos de um minuto.'}${plano ? ` <span class="plan-chip">Plano ${PLANOS[plano]}</span>` : ''}</p>
+    <h1>${pre.convite ? 'Criar sua conta' : 'Criar sua conta'}</h1><p class="auth-sub">${pre.convite ? 'Depois você entra direto no time.' : 'Leva menos de um minuto.'}</p>
     <form id="a-form" class="auth-form" novalidate>
       <div class="field"><label for="a-nome">Seu nome</label><input id="a-nome" autocomplete="name" required value="${esc(pre.nome || '')}"></div>
       <div class="field"><label for="a-email">E-mail de trabalho</label><input id="a-email" type="email" autocomplete="email" inputmode="email" required value="${esc(pre.email || qs.get('email') || '')}"><p class="hint" id="a-email-hint" hidden></p></div>
@@ -150,7 +150,7 @@ function signupView(resolve, pre = {}) {
       <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="hint" id="a-meter-t">Pelo menos 8 caracteres. Misture letras, números e símbolos.</p>
       <label class="check-field" for="a-terms"><input type="checkbox" id="a-terms" required> <span>Li e aceito os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
       <p class="auth-msg" role="alert" hidden></p>
-      <button class="btn primary block" type="submit">Começar teste grátis</button>
+      <button class="btn primary block" type="submit">Criar conta</button>
     </form>
     <p class="auth-switch">Já tem conta? <button class="link" id="to-login">Entrar</button></p>`);
   bindPass(root); bindEmail(root);
@@ -167,7 +167,7 @@ function signupView(resolve, pre = {}) {
     const btn = $('button[type=submit]', root); busy(btn, true, 'Criando…');
     const meta = { nome, terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString(), ...(plano ? { plano_interesse: plano } : {}) };
     const { data, error } = await auth.client.auth.signUp({ email, password, options: { data: meta, emailRedirectTo: location.origin + location.pathname } });
-    busy(btn, false, 'Começar teste grátis');
+    busy(btn, false, 'Criar conta');
     if (error) return msg(root, tr(error));
     try { localStorage.setItem(LAST, email); } catch (er) { /* opcional */ }
     if (!data.session) return checkEmailView(resolve, email);
