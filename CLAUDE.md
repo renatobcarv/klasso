@@ -48,7 +48,7 @@ Metas, Relatórios, Time (quadro gamificado + insígnias), Chat, Configurações
 - **Acesso**: todo o time VÊ tudo; cada perfil EDITA só a sua área (`js/access.js`: `ESCREVE`, `AREA`,
   `soVer`). Social → Pauta/Calendário; Vendas → Funil/Matrículas/Time; Atendimento → Funil/WhatsApp;
   **Coordenador** (`manager`) e Admin/Dono editam tudo. Cliente só vê relatórios/metas/calendário.
-- Teste grátis de 7 dias; planos Escola/Rede/Agência (tabela `plans`).
+- Sem tela de plano/teste grátis no app (retirado a pedido do usuário, dez/2026). Tabela `plans` segue no banco (limites).
 
 ## Números reais da TEC Mais (usar na copy, nunca arredondar/inventar)
 - Campanha Injetáveis, 26/09 a 25/10/2026: **R$ 797,92** investidos, **240** conversas, **25 matrículas pagas**,
