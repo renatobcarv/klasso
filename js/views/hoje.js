@@ -7,7 +7,7 @@ import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
 import { metas } from './placar.js';
-import { ETAPAS, GATILHOS, FONTES, PASSOS, PERGUNTAS, DIFICULDADES, BENEFICIOS, DOCUMENTOS, EXPLICACOES } from '../conducao.js';
+import { ETAPAS, GATILHOS, FONTES, CHAVE, PASSOS, PERGUNTAS, DIFICULDADES, BENEFICIOS, DOCUMENTOS, EXPLICACOES } from '../conducao.js';
 import { linhaAgora } from '../rotina.js';
 import { painelCurso, mensagemCurso, materialDialog, material, precosCurso, marcar, paraWhats, barraMarcacao, ligarMarcacao } from '../material.js';
 
@@ -85,7 +85,8 @@ function passoAPasso() {
   const corpo = {
     0: `<p class="muted">Antes de atender: mídias do mês planejadas e meta do dia definida. <a href="#caderno">Planejar no Caderno</a></p>`,
     1: `<p class="muted">Perguntas abertas, uma de cada vez. Deixe a pessoa falar e anote com as palavras dela: as respostas viram seus argumentos no fechamento.</p>
-      ${lista(PERGUNTAS.map((q, i) => `<li><span class="pp-n">${i + 1}</span><div><b>${esc(q)}</b>${i === 0 ? '<p class="pp-op"><span>Sim</span><span>Não</span></p>' : i === 1 ? `<p class="pp-op">${DIFICULDADES.map((d) => `<span>${esc(d)}</span>`).join('')}</p>` : ''}</div></li>`), 'pp-qs')}
+      <p class="pp-leg"><span class="pp-tag">Chave</span> as 6 perguntas que mais decidem a venda. Se o tempo for curto, faça estas.</p>
+      ${lista(PERGUNTAS.map((q, i) => `<li${CHAVE[i] ? ' class="chave"' : ''}><span class="pp-n">${i + 1}</span><div><b>${esc(q)}</b>${CHAVE[i] ? `<p class="pp-por"><span class="pp-tag">Chave</span>${esc(CHAVE[i])}</p>` : ''}${i === 0 ? '<p class="pp-op"><span>Sim</span><span>Não</span></p>' : i === 1 ? `<p class="pp-op">${DIFICULDADES.map((d) => `<span>${esc(d)}</span>`).join('')}</p>` : ''}</div></li>`), 'pp-qs')}
       <button type="button" class="btn sm ghost" data-copiar-perguntas>${ICON.copy} Copiar as 16 perguntas</button>`,
     2: `<p class="muted">Benefício primeiro, característica depois. Ligue cada um a uma resposta da sondagem.</p>${lista(BENEFICIOS.map((b) => `<li>${esc(b)}</li>`), 'pp-ben')}`,
     3: `<p class="muted">Condição, prazo e preço, nessa ordem. Mostre o valor da parcela antes do total e use a tabela do curso.</p>`,
