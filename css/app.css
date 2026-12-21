@@ -2936,3 +2936,32 @@ mark.mk-alerta { background: linear-gradient(transparent 12%, color-mix(in srgb,
 .ficha-pend { margin: 8px 0; padding-left: 18px; display: grid; gap: 4px; }
 .ficha-pend li::marker { color: var(--mc-amarelo); }
 @media print { .cad-pend { display: none !important; } }
+
+/* Kit › Condução: passo a passo do atendimento */
+.kit-pp { margin-bottom: 28px; }
+.pp-trilha { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pp-trilha details { border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.pp-trilha details[open] { border-color: color-mix(in srgb, var(--royal) 55%, transparent); }
+.pp-trilha summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.pp-trilha summary::-webkit-details-marker { display: none; }
+.pp-trilha summary::after { content: '+'; margin-left: auto; font-size: 20px; color: rgb(255 255 255 / .45); }
+.pp-trilha details[open] summary::after { content: '–'; }
+.pp-trilha summary > div { display: grid; gap: 2px; }
+.pp-trilha summary small { color: rgb(255 255 255 / .55); font-size: 12.5px; }
+.pp-trilha .cond-n { width: 32px; height: 32px; font-size: 15px; border-radius: 10px; }
+.pp-corpo { display: grid; gap: 10px; padding: 0 14px 14px 58px; }
+.pp-corpo > p { margin: 0; }
+.pp-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pp-qs li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: rgb(255 255 255 / .03); }
+.pp-qs b { font-weight: 600; font-size: 14.5px; line-height: 1.4; }
+.pp-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--royal); color: #fff; font: 700 11.5px/1 var(--font-marca, inherit); }
+.pp-op { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.pp-op span { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); }
+.pp-ben { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pp-ben li { font-size: 13.5px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); }
+.pp-fala { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgb(255 255 255 / .05); font-weight: 600; }
+.pp-fala small { display: block; margin-top: 4px; font-weight: 400; color: rgb(255 255 255 / .55); }
+.pp-sub { margin: 4px 0 0 !important; font: 600 11.5px/1 var(--font-marca, inherit); text-transform: uppercase; letter-spacing: .1em; color: rgb(255 255 255 / .5); }
+.pp-link { background: none; border: 0; padding: 0; color: var(--primary); text-decoration: underline; font: inherit; cursor: pointer; }
+.pp-corpo > .btn { justify-self: start; }
+@media (max-width: 720px) { .pp-corpo { padding-left: 14px; } .pp-ben { grid-template-columns: 1fr; } }

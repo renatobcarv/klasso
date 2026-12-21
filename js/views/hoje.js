@@ -7,7 +7,7 @@ import { ICON, openDialog, toast, copyText } from '../ui.js';
 import { auth } from '../auth.js';
 import { isFull } from '../access.js';
 import { metas } from './placar.js';
-import { ETAPAS, GATILHOS, FONTES } from '../conducao.js';
+import { ETAPAS, GATILHOS, FONTES, PASSOS, PERGUNTAS, DIFICULDADES, BENEFICIOS, DOCUMENTOS, EXPLICACOES } from '../conducao.js';
 import { linhaAgora } from '../rotina.js';
 import { painelCurso, mensagemCurso, materialDialog, material, precosCurso, marcar, paraWhats, barraMarcacao, ligarMarcacao } from '../material.js';
 
@@ -79,8 +79,33 @@ export function render() {
 
 // Condução da venda: Início, Meio e Fim, com as frases e perguntas que levam até a matrícula.
 const TIPO = { pergunta: 'Pergunta', frase: 'Fale', dica: 'Dica' };
+// Passo a passo do atendimento (Caderno do Matriculador): as perguntas da ficha na ordem da conversa.
+function passoAPasso() {
+  const lista = (itens, cls = '') => `<ol class="pp-lista ${cls}">${itens.join('')}</ol>`;
+  const corpo = {
+    0: `<p class="muted">Antes de atender: mídias do mês planejadas e meta do dia definida. <a href="#caderno">Planejar no Caderno</a></p>`,
+    1: `<p class="muted">Perguntas abertas, uma de cada vez. Deixe a pessoa falar e anote com as palavras dela: as respostas viram seus argumentos no fechamento.</p>
+      ${lista(PERGUNTAS.map((q, i) => `<li><span class="pp-n">${i + 1}</span><div><b>${esc(q)}</b>${i === 0 ? '<p class="pp-op"><span>Sim</span><span>Não</span></p>' : i === 1 ? `<p class="pp-op">${DIFICULDADES.map((d) => `<span>${esc(d)}</span>`).join('')}</p>` : ''}</div></li>`), 'pp-qs')}
+      <button type="button" class="btn sm ghost" data-copiar-perguntas>${ICON.copy} Copiar as 16 perguntas</button>`,
+    2: `<p class="muted">Benefício primeiro, característica depois. Ligue cada um a uma resposta da sondagem.</p>${lista(BENEFICIOS.map((b) => `<li>${esc(b)}</li>`), 'pp-ben')}`,
+    3: `<p class="muted">Condição, prazo e preço, nessa ordem. Mostre o valor da parcela antes do total e use a tabela do curso.</p>`,
+    4: `<p class="muted">Não fechou? Registre no funil com a próxima ação e a data do retorno.</p>`,
+    5: `<p class="muted">Responda a objeção com a resposta da própria pessoa na sondagem. <button type="button" class="pp-link" data-aba="gatilhos">Ver os gatilhos</button></p>`,
+    6: `<p class="muted">Pergunta fechada: "Podemos garantir sua vaga hoje?"</p>
+      <blockquote class="pp-fala">Seja bem-vindo(a) à TEC+ e parabéns pela decisão de melhoria na sua carreira profissional! <small>(aperto de mão)</small></blockquote>
+      <p class="pp-sub">Documentos para garantir a vaga</p><p class="pp-op">${DOCUMENTOS.map((d) => `<span>${esc(d)}</span>`).join('')}</p>
+      <p class="pp-sub">Explicações finais</p>${lista(EXPLICACOES.map((e) => `<li>${esc(e)}</li>`), 'pp-ben')}`,
+    7: `<p class="muted">Peça até 6 indicações (campanha aluno indica amigo) e feche com a pergunta:</p><blockquote class="pp-fala">Como você avalia seu atendimento? <small>😊 Bom · 😐 Regular · ☹️ Ruim</small></blockquote>`,
+  };
+  return `<section class="kit-pp">
+    <header class="kit-cond-head"><p class="hj-k">Passo a passo do atendimento</p><h2>Ficha de Orientação Profissional</h2>
+      <p class="muted">A ordem do atendimento, com as perguntas da ficha. Para anotar as respostas do aluno, abra a ficha no <a href="#caderno">Caderno de Atendimento</a>.</p></header>
+    <ol class="pp-trilha">${PASSOS.map(([t, sub], i) => `<li><details${i === 1 ? ' open' : ''}><summary><span class="cond-n">${i < 7 ? i + 1 : '+'}</span><div><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div></summary>
+      <div class="pp-corpo">${corpo[i] || ''}</div></details></li>`).join('')}</ol>
+  </section>`;
+}
 function conducaoSec() {
-  return `<section class="kit-cond">
+  return `${passoAPasso()}<section class="kit-cond">
     <header class="kit-cond-head"><p class="hj-k">Condução da venda</p><h2>Do "alô" à matrícula</h2>
       <p class="muted">Quem pergunta conduz. Siga as etapas na ordem; as frases com [colchetes] você completa na hora.</p></header>
     <ol class="cond-trilha">${ETAPAS.map((e, i) => `<li class="cond-etapa" data-fase="${esc(e.fase)}">
@@ -163,6 +188,7 @@ export function mount(root, ctx) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.aba) { aba = b.dataset.aba; return ctx.refresh(); }
+    if (b.hasAttribute('data-copiar-perguntas')) return copyText(PERGUNTAS.map((q, i) => `${i + 1}. ${q}`).join('\n'), b);
     if (b.dataset.copiarFrase) { const [i, j] = b.dataset.copiarFrase.split('.').map(Number); const f = ETAPAS[i]?.frases[j]; if (f) copyText(paraWhats(f.texto), b); return; }
     if (b.dataset.curso) { cursoSel = b.dataset.curso; return ctx.refresh(); }
     if (b.dataset.copiarCurso) { const t = mensagemCurso(b.dataset.copiarCurso); return t ? copyText(t, b) : toast('Este curso ainda não tem resumo.', 'warn'); }

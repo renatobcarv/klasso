@@ -11,50 +11,14 @@ import { ORIGENS, courseName } from '../metrics.js';
 import { myName, matriculaDialog, pipeline, fichaPendencias } from '../leads.js';
 import { material, precosCurso, semMarca } from '../material.js';
 import { auth } from '../auth.js';
+import { PASSOS, PERGUNTAS, DIFICULDADES, BENEFICIOS, DOCUMENTOS, EXPLICACOES, AVALIACAO } from '../conducao.js';
 
 export const autoRefresh = false; // a tela salva enquanto digita; só redesenha quando a pessoa troca de aba/ficha
 
 // ---------- Conteúdo do caderno (texto do PDF da TEC Mais) ----------
-export const PASSOS = [
-  ['Planejamento e prospecção', 'Mídias', 'mes'],
-  ['Abordagem com ampla sondagem', 'Perguntas abertas · PNL', 'ficha'],
-  ['Apresentação dos benefícios, depois as características', '', 'ficha'],
-  ['Negociação', 'Condição · prazo · preço', 'ficha'],
-  ['Acompanhamento no CRM', 'Follow-up', 'funil'],
-  ['Rebatendo objeções', 'Gatilhos mentais', 'gatilhos'],
-  ['Fechamento', 'Perguntas fechadas · produtos grátis · desconto', 'ficha'],
-  ['Pós-venda', 'Fidelização · coleta de indicações (aula inaugural)', 'ficha'],
-];
-const PERGUNTAS = [
-  'Atualmente você trabalha?',
-  'Quais as principais dificuldades você acredita que vai encontrar na busca por uma vaga no mercado de trabalho?',
-  'Qual horário você trabalha?',
-  'Você trabalha em qual área?',
-  'Você está satisfeito(a) com o que você faz hoje?',
-  'Hoje o que você teria que desenvolver para crescer onde está ou para mudar de área?',
-  'Você acredita que é importante investir em qualificação?',
-  'Há quanto tempo você não investe em qualificação profissional?',
-  'Depende financeiramente ou da opinião de alguém?',
-  'O que você está fazendo para mudar a sua realidade? (analisando o seu último ano)',
-  'Quantos cursos você já fez? Quantas decisões importantes você já tomou?',
-  'Quais são seus sonhos?',
-  'O que você está disposto(a) a fazer nesse ano para ir atrás da realização dos seus sonhos e suas conquistas?',
-  'Você está contente com sua realidade?',
-  'Quanto você gostaria de ganhar mensalmente?',
-  'Se você tiver a oportunidade de se qualificar, e a escola conseguir adequar os valores ao seu orçamento, você aproveitaria essa oportunidade?',
-];
-const DIFICULDADES = ['Falta de conhecimento', 'Falta de experiência', 'Falta de oportunidade', 'Comunicação'];
-const BENEFICIOS = [
-  'Profissões regulamentadas pelo conselho de classe (com CBO)', 'Instituição credenciada pelo CEE/MEC', '97% de satisfação dos alunos',
-  'Laboratórios específicos por curso', 'Material didático exclusivo com apostilas personalizadas', 'Central de Sucesso do Aluno',
-  'Maior empregabilidade', 'Aulas práticas e visitas técnicas', 'Professores com experiência na área', 'Formação 4.0',
-];
 const CONSELHOS = 'COREN (Enfermagem) · CFTA (Técnicos Agrícolas) · MTE (Ministério do Trabalho e Emprego) · CRQ (Química) · CRO (Odontologia, ASB)';
-const DOCUMENTOS = ['RG', 'CPF', 'Comprovante de endereço', 'Diploma do ensino médio', 'Histórico de conclusão do ensino médio'];
 const PAGAMENTOS = [['vista', 'À vista'], ['boleto', 'Boleto'], ['cartao', 'Cartão de crédito']];
 const INVEST = [['entrada', 'Entrada (matrícula)'], ['parc1', 'Parcelas · 1º bloco', true], ['parc2', 'Parcelas · 2º bloco', true], ['estagio', 'Estágio'], ['camiseta', 'Camiseta de uniforme'], ['seguro', 'Seguro do aluno'], ['apostilas', 'Apostilas'], ['squeeze', 'Squeeze']];
-const EXPLICACOES = ['Contrato', 'Pagamento da matrícula e 1ª parcela', 'Livros e materiais de insumo', 'Férias', 'Valor cheio depois do vencimento', 'Desconto de pontualidade', 'Ficha médica', 'Autorização de uso de som e imagem'];
-const AVALIACAO = [['bom', '😊', 'Bom'], ['regular', '😐', 'Regular'], ['ruim', '☹️', 'Ruim']];
 const PROFISSAO = [['aprende', 'O que você aprende nessa profissão', ['livro', 'mao']], ['trabalhar', 'Onde poderá trabalhar', ['maleta']], ['salario', 'Média salarial', ['salario']], ['duracao', 'Duração aproximada', ['relogio']], ['horario', 'Dias da semana e horários', ['lua']], ['inicio', 'Data inicial', []]];
 
 const METAS_CAT = ['Finanças e patrimônio', 'Saúde física e mental', 'Relacionamento', 'Trabalho', 'Estudo', 'Viagens', 'Trabalho voluntário', 'Espiritual'];
