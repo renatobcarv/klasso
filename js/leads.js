@@ -122,43 +122,23 @@ export function moveToCol(l, colId, ctx, p = pipeline(leadPipeId(l))) {
 
 const sec = (label) => ({ type: 'section', label, name: '_' });
 
-// Ficha obrigatória: sem o mínimo do Caderno de Atendimento, não registra matrícula nova.
-const FICHA_MIN_SONDAGEM = 5;
+// Ficha do Caderno: o mínimo é nome, telefone e curso. Não trava o atendimento:
+// a matrícula sem ficha ganha uma ficha automática com os dados do lead.
 export function fichaPendencias(l) {
-  const f = l?.ficha;
-  if (!f) return ['Ficha de atendimento não preenchida'];
+  const f = l?.ficha || {};
   const tem = (v) => v !== undefined && v !== null && String(v).trim() !== '';
   const p = [];
-  if (!tem(f.nome) || !tem(f.telefone)) p.push('Nome e telefone do aluno');
-  if (!tem(f.cursoId) && !tem(l.cursoId)) p.push('Profissão (curso) escolhida');
-  const resp = Object.keys(f).filter((k) => /^q\d+$/.test(k) && tem(f[k])).length;
-  if (resp < FICHA_MIN_SONDAGEM) p.push(`Sondagem: ${resp} de ${FICHA_MIN_SONDAGEM} respostas mínimas`);
-  if (!Object.keys(f).some((k) => /^inv_/.test(k) && tem(f[k]))) p.push('Investimento apresentado');
+  if (!tem(f.nome || l?.nome)) p.push('Nome');
+  if (!tem(f.telefone || l?.telefone)) p.push('WhatsApp');
+  if (!tem(f.cursoId || l?.cursoId)) p.push('Curso');
   return p;
 }
-function fichaExigida(l, pend) {
-  const temLead = !!(l?.id && store.get('leads', l.id));
-  openDialog({
-    title: 'Falta a ficha de atendimento',
-    html: `<p>Matrícula só é registrada com a ficha do Caderno de Atendimento preenchida${l?.nome ? ' de <b>' + esc(l.nome) + '</b>' : ''}.</p>
-      <ul class="ficha-pend">${pend.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="hint">Leva 3 minutos e mostra em qual passo a venda trava.</p>`,
-    saveLabel: temLead ? 'Abrir a ficha' : 'Nova ficha',
-    onSave: () => {
-      if (temLead) {
-        const atual = store.get('leads', l.id);
-        if (!atual.ficha) store.put('leads', { ...atual, ficha: { consultor: myName(), consultorId: auth.user?.id || store.eu?.id || 'local', data: today(), nome: atual.nome || '', telefone: atual.telefone || '', email: atual.email || '', cursoId: atual.cursoId || '', origem: atual.origem || '', atualizado: new Date().toISOString() } });
-        location.hash = '#caderno?ficha=' + encodeURIComponent(l.id);
-      } else location.hash = '#caderno?nova=1' + (l?.cursoId ? '&curso=' + encodeURIComponent(l.cursoId) : '');
-    },
-  });
-}
+const fichaMinima = (d, ficha) => ({ consultor: myName(), consultorId: auth.user?.id || store.eu?.id || 'local', data: today(), origem: d.origem || '', ...(ficha || {}), nome: d.nome || ficha?.nome || '', telefone: d.telefone || ficha?.telefone || '', cursoId: d.cursoId || ficha?.cursoId || '', atualizado: new Date().toISOString() });
 
 // Ganho: registrar ou editar a matrícula. l = lead existente ou null (matrícula direta, ex.: balcão).
 export function matriculaDialog(l, ctx, { onDone } = {}) {
   const isNew = !l?.id;
   const jaMatriculado = l?.etapa === 'matriculado';
-  if (!jaMatriculado) { const pend = fichaPendencias(l?.id ? store.get('leads', l.id) || l : l); if (pend.length) return fichaExigida(l, pend); }
   l = l || { origem: 'Passante / balcão' };
   const prod = store.get('products', l.produtoId);
   const c = store.get('courses', l.cursoId || prod?.cursoId);
@@ -232,6 +212,7 @@ export function matriculaDialog(l, ctx, { onDone } = {}) {
       if (d.statusPagamento === 'Pendente') d.dataPagamento = '';
       if (d.parcelasPagas && d.parcelasTotal && d.parcelasPagas > d.parcelasTotal) { toast('Mensalidades pagas maior que o total.', 'bad'); return false; }
       const base = { ...l, ...d, valor: d.valor ?? 0, entrada: l.entrada || d.dataMatricula };
+      if (!jaMatriculado) base.ficha = fichaMinima(d, (l.id && store.get('leads', l.id)?.ficha) || l.ficha);
       delete base._;
       if (jaMatriculado) store.put('leads', base);
       else moveLead({ ...base, etapaMax: Math.max(base.etapaMax ?? 0, 3), historico: base.historico || [{ data: d.dataMatricula, etapa: 'novo' }] }, 'matriculado', { dataMatricula: d.dataMatricula, valor: d.valor ?? 0, statusPagamento: d.statusPagamento, cursoId: d.cursoId });

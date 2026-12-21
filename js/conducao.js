@@ -115,3 +115,13 @@ export const BENEFICIOS = [
 export const DOCUMENTOS = ['RG', 'CPF', 'Comprovante de endereço', 'Diploma do ensino médio', 'Histórico de conclusão do ensino médio'];
 export const EXPLICACOES = ['Contrato', 'Pagamento da matrícula e 1ª parcela', 'Livros e materiais de insumo', 'Férias', 'Valor cheio depois do vencimento', 'Desconto de pontualidade', 'Ficha médica', 'Autorização de uso de som e imagem'];
 export const AVALIACAO = [['bom', '😊', 'Bom'], ['regular', '😐', 'Regular'], ['ruim', '☹️', 'Ruim']];
+
+/** Perguntas-chave da sondagem (índice em PERGUNTAS → por que importa). Ficam em destaque no Kit e na ficha rápida. */
+export const CHAVE = {
+  1: 'Mostra a dor. É o argumento do curso.',
+  4: 'Insatisfação é o motor da decisão.',
+  8: 'Descobre quem mais decide antes de falar de preço.',
+  11: 'O sonho é o que você retoma no fechamento.',
+  14: 'Compare com a média salarial do curso.',
+  15: 'Pré-fechamento: o "sim" aqui abre a negociação.',
+};

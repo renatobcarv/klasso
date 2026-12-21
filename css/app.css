@@ -2965,3 +2965,36 @@ mark.mk-alerta { background: linear-gradient(transparent 12%, color-mix(in srgb,
 .pp-link { background: none; border: 0; padding: 0; color: var(--primary); text-decoration: underline; font: inherit; cursor: pointer; }
 .pp-corpo > .btn { justify-self: start; }
 @media (max-width: 720px) { .pp-corpo { padding-left: 14px; } .pp-ben { grid-template-columns: 1fr; } }
+
+/* Ficha rápida e perguntas-chave */
+.cad-rapida { display: grid; gap: 14px; }
+.cad-q { display: grid; gap: 8px; }
+.cad-q > span { font-size: 13px; font-weight: 600; color: rgb(255 255 255 / .8); }
+.cad-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.cad-pills textarea, .cad-pills input { flex: 1 1 100%; }
+.cad-pill { cursor: pointer; }
+.cad-pill input { position: absolute; opacity: 0; pointer-events: none; }
+.cad-pill span { display: inline-block; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--border); font-size: 14px; line-height: 1.2; user-select: none; }
+.cad-pill:hover span { border-color: rgb(255 255 255 / .3); }
+.cad-pill input:checked + span { background: var(--royal); border-color: var(--royal); color: #fff; font-weight: 600; }
+.cad-pill input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.cad-chave-t { margin: 4px 0 -4px; font: 600 11.5px/1 var(--font-marca, inherit); text-transform: uppercase; letter-spacing: .1em; color: var(--primary); }
+.cad-chave { padding: 12px 14px; border-radius: 12px; border-left: 3px solid var(--royal); background: color-mix(in srgb, var(--royal) 10%, transparent); }
+.cad-chave > span { display: block; font-size: 14.5px; color: inherit; }
+.cad-chave > span em { font-style: normal; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--royal); color: #fff; font: 700 11px/1 var(--font-marca, inherit); vertical-align: 1px; }
+.cad-chave > span small { display: block; margin-top: 3px; font-weight: 400; font-size: 12.5px; color: rgb(255 255 255 / .55); }
+.cad-blk small { color: rgb(255 255 255 / .45); }
+.cad-mais { border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.cad-mais > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 16px 18px; cursor: pointer; list-style: none; }
+.cad-mais > summary::-webkit-details-marker { display: none; }
+.cad-mais > summary::after { content: '+'; margin-left: auto; font-size: 20px; color: rgb(255 255 255 / .45); }
+.cad-mais[open] > summary::after { content: '–'; }
+.cad-mais > summary span { font-size: 13px; color: rgb(255 255 255 / .55); }
+.cad-mais-c { display: grid; gap: 14px; padding: 0 12px 12px; }
+.cad-prof-top > span { font-size: 13px; color: rgb(255 255 255 / .6); }
+.pp-qs li.chave { background: color-mix(in srgb, var(--royal) 14%, transparent); box-shadow: inset 3px 0 0 var(--royal); }
+.pp-qs li.chave b { font-size: 15.5px; }
+.pp-tag { display: inline-block; margin-right: 6px; padding: 3px 8px; border-radius: 999px; background: var(--royal); color: #fff; font: 700 10.5px/1.2 var(--font-marca, inherit); text-transform: uppercase; letter-spacing: .08em; vertical-align: 1px; }
+.pp-por { margin: 6px 0 0; font-size: 12.5px; color: rgb(255 255 255 / .65); }
+.pp-leg { margin: 0 !important; font-size: 13px; color: rgb(255 255 255 / .7); }
+@media print { .cad-mais { border: 0; } .cad-mais > summary { display: none; } .cad-pill span { border: 1px solid #999 !important; } .cad-pill input:checked + span { font-weight: 700; text-decoration: underline; } }

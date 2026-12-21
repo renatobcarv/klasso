@@ -11,7 +11,7 @@ import { ORIGENS, courseName } from '../metrics.js';
 import { myName, matriculaDialog, pipeline, fichaPendencias } from '../leads.js';
 import { material, precosCurso, semMarca } from '../material.js';
 import { auth } from '../auth.js';
-import { PASSOS, PERGUNTAS, DIFICULDADES, BENEFICIOS, DOCUMENTOS, EXPLICACOES, AVALIACAO } from '../conducao.js';
+import { CHAVE, PASSOS, PERGUNTAS, DIFICULDADES, BENEFICIOS, DOCUMENTOS, EXPLICACOES, AVALIACAO } from '../conducao.js';
 
 export const autoRefresh = false; // a tela salva enquanto digita; só redesenha quando a pessoa troca de aba/ficha
 
@@ -119,9 +119,7 @@ const sec = (n, titulo, corpo, extra = '') => `<section class="card cad-sec"${ex
 function profissaoHTML(f) {
   const m = f.cursoId ? material(f.cursoId) : null;
   const doMaterial = (icones) => { const c = (m?.cards || []).filter((x) => icones.includes(x.icone)).map((x) => [x.destaque, x.detalhe].filter(Boolean).join(': ').replace(/\n/g, ', ')).filter(Boolean); return semMarca(c.join(' · ')); };
-  const cursos = store.all('courses').filter((c) => c.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
-  return `<div class="cad-prof-top"><label>Profissão escolhida <select data-f="cursoId"><option value="">Escolha o curso</option>${cursos.map((c) => `<option value="${esc(c.id)}"${c.id === f.cursoId ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
-    ${m ? '<span class="muted">Preenchido pelo material do curso. Pode ajustar.</span>' : ''}</div>
+  return `<div class="cad-prof-top"><span>${m ? 'Sugestões do material do curso. Pode ajustar.' : 'Escolha o curso na ficha rápida para ver as sugestões.'}</span></div>
     <div class="cad-prof">${PROFISSAO.map(([k, t, ic]) => `<label class="cad-pc"><span>${t}</span><textarea data-f="prof_${k}" rows="3" placeholder="${esc(doMaterial(ic) || '')}">${esc(f['prof_' + k] ?? '')}</textarea></label>`).join('')}</div>
     <p class="cad-conselhos">${esc(CONSELHOS)}</p>`;
 }
@@ -143,7 +141,30 @@ function totalInv(f, lado) {
 
 function pendHTML(l) {
   const p = fichaPendencias(l);
-  return p.length ? `<b>Para liberar a matrícula:</b> ${p.map(esc).join(' · ')}` : '<b class="ok">Ficha pronta para registrar a matrícula.</b>';
+  return p.length ? `<b>Falta:</b> ${p.map(esc).join(' · ')}` : '<b class="ok">Pronta para matricular.</b>';
+}
+const pill = (f, k, v, rotulo) => `<label class="cad-pill"><input type="radio" name="r-${k}" data-f="${k}" value="${esc(v)}"${f[k] === v ? ' checked' : ''}><span>${esc(rotulo)}</span></label>`;
+const pillChk = (f, k, rotulo) => `<label class="cad-pill"><input type="checkbox" data-f="${k}"${f[k] ? ' checked' : ''}><span>${esc(rotulo)}</span></label>`;
+let maisAberto = false;
+function rapidaHTML(f, l) {
+  const cursos = store.all('courses').filter((c) => c.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+  const ff = { ...f, cursoId: f.cursoId || l.cursoId || '', origem: f.origem || l.origem || '' };
+  const q = (titulo, corpo) => `<div class="cad-q"><span>${titulo}</span><div class="cad-pills">${corpo}</div></div>`;
+  const kq = (i, corpo) => `<div class="cad-q cad-chave"><span><em>${i + 1}</em>${esc(PERGUNTAS[i])}<small>${esc(CHAVE[i])}</small></span><div class="cad-pills">${corpo}</div></div>`;
+  return `<section class="card cad-rapida"><div class="cad-grid">
+      <label>Nome ${inp(f, 'nome', 'autocomplete="off" required')}</label><label>WhatsApp ${inp(f, 'telefone', 'inputmode="tel" autocomplete="off"')}</label></div>
+    ${q('Curso', cursos.length ? cursos.map((c) => pill(ff, 'cursoId', c.id, c.nome)).join('') : '<span class="muted">Cadastre os cursos no Kit de Vendas.</span>')}
+    ${q('Trabalha hoje?', pill(f, 'q0', 'sim', 'Sim') + pill(f, 'q0', 'nao', 'Não'))}
+    <p class="cad-chave-t">Perguntas-chave</p>
+    ${kq(1, DIFICULDADES.map((d, j) => pillChk(f, 'dif' + j, d)).join(''))}
+    ${kq(4, pill(f, 'q4', 'Sim', 'Sim') + pill(f, 'q4', 'Mais ou menos', 'Mais ou menos') + pill(f, 'q4', 'Não', 'Não'))}
+    ${kq(8, pill(f, 'q8', 'Decide sozinho(a)', 'Decide sozinho(a)') + pill(f, 'q8', 'Depende de alguém', 'Depende de alguém'))}
+    ${kq(11, `<textarea data-f="q11" rows="2" placeholder="Nas palavras dela">${esc(f.q11 ?? '')}</textarea>`)}
+    ${kq(14, inp(f, 'q14', 'inputmode="decimal" placeholder="R$ por mês"'))}
+    ${kq(15, pill(f, 'q15', 'Sim', 'Sim') + pill(f, 'q15', 'Talvez', 'Talvez') + pill(f, 'q15', 'Não', 'Não'))}
+    ${q('Como soube da escola', ORIGENS.map((o) => pill(ff, 'origem', o, o)).join(''))}
+    ${q('Como prefere pagar', PAGAMENTOS.map(([v, n]) => pill(f, 'pagamento', v, n)).join(''))}
+  </section>`;
 }
 function fichaHTML(l) {
   const f = l.ficha || {};
@@ -151,16 +172,15 @@ function fichaHTML(l) {
   return `<div class="cad-ficha" data-ficha="${esc(l.id)}"${bloqueado ? ' data-ro' : ''}>
     <header class="cad-ficha-top card">
       <button type="button" class="btn sm ghost" data-cact="voltar">${ICON.left || '‹'} Fichas</button>
-      <div><p class="hj-k">Ficha de orientação profissional</p><h2 data-titulo>${esc(f.nome || l.nome || 'Novo atendimento')}</h2><p class="muted"><span data-salvo>Salva sozinha</span> · <span data-prog>${progresso(f)}%</span> preenchida</p>${l.etapa === 'matriculado' ? '' : `<p class="cad-pend" data-pend>${pendHTML(l)}</p>`}</div>
+      <div><p class="hj-k">Ficha de orientação profissional</p><h2 data-titulo>${esc(f.nome || l.nome || 'Novo atendimento')}</h2><p class="muted"><span data-salvo>Salva sozinha</span></p>${l.etapa === 'matriculado' ? '' : `<p class="cad-pend" data-pend>${pendHTML(l)}</p>`}</div>
       <div class="row-actions"><button type="button" class="btn sm" data-cact="imprimir">Imprimir</button>${l.etapa === 'matriculado' ? '<span class="cad-f-st ok">Matriculado</span>' : '<button type="button" class="btn sm primary" data-cact="matricular">Registrar matrícula</button>'}</div>
     </header>
 
+    ${rapidaHTML(f, l)}
+    <details class="cad-mais"${maisAberto ? ' open' : ''}><summary><b>Ficha completa</b><span>opcional · sondagem, benefícios, investimento, indicações</span></summary><div class="cad-mais-c">
     ${sec(1, 'Dados do aluno', `<div class="cad-grid">
       <label>Consultor ${inp(f, 'consultor')}</label><label>Data ${inp(f, 'data', 'type="date"')}</label>
-      <label class="cad-2">Nome ${inp(f, 'nome', 'autocomplete="off" required')}</label>
-      <label>Telefone / WhatsApp ${inp(f, 'telefone', 'inputmode="tel"')}</label><label>Idade ${inp(f, 'idade', 'inputmode="numeric"')}</label>
-      <label>E-mail ${inp(f, 'email', 'type="email"')}</label>
-      <label>Como ficou sabendo da escola? <select data-f="origem"><option value="">Escolha</option>${ORIGENS.map((o) => `<option${o === (f.origem || l.origem) ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+      <label>Idade ${inp(f, 'idade', 'inputmode="numeric"')}</label><label>E-mail ${inp(f, 'email', 'type="email"')}</label>
       <label class="cad-2">Endereço ${inp(f, 'endereco')}</label>
       <div class="cad-2 cad-linha">Mora perto da escola? ${rad(f, 'perto', 'sim', 'Sim')}${rad(f, 'perto', 'nao', 'Não')}</div>
     </div>`)}
@@ -169,8 +189,8 @@ function fichaHTML(l) {
 
     ${sec(2, 'Sondagem', `<p class="muted cad-dica">Perguntas abertas: deixe a pessoa falar e anote com as palavras dela. As respostas viram seus argumentos no fechamento.</p>
       <ol class="cad-qs">${PERGUNTAS.map((p, i) => `<li class="${vazio(f['q' + i]) ? '' : 'ok'}"><span class="cad-qn">${i + 1}</span><div><b>${esc(p)}</b>
-        ${i === 0 ? `<div class="cad-linha">${rad(f, 'q0', 'sim', 'Sim')}${rad(f, 'q0', 'nao', 'Não')}</div>`
-        : i === 1 ? `<div class="cad-linha">${DIFICULDADES.map((d, j) => chk(f, 'dif' + j, esc(d))).join('')}</div>${inp(f, 'q1', 'placeholder="Anote o que a pessoa disse"')}`
+        ${i === 0 || (i !== 1 && CHAVE[i]) ? '<small class="muted">Na ficha rápida, lá em cima.</small>'
+        : i === 1 ? inp(f, 'q1', 'placeholder="Marcada na ficha rápida. Anote o que a pessoa disse"')
         : inp(f, 'q' + i, 'placeholder="Resposta"')}</div></li>`).join('')}</ol>`)}
 
     ${sec(3, 'Benefícios e vantagens de escolher a TEC+', `<p class="muted cad-dica">Benefício primeiro, característica depois. Marque o que você apresentou.</p>
@@ -181,8 +201,7 @@ function fichaHTML(l) {
     ${sec(6, 'Fechamento', `<label class="cad-blk">Depois de ter apresentado tudo sobre o curso e a TEC+, ficou com alguma dúvida? <textarea data-f="duvidas" rows="2">${esc(f.duvidas ?? '')}</textarea></label>
       <blockquote class="cad-fala">Seja bem-vindo(a) à TEC+ e parabéns pela decisão de melhoria na sua carreira profissional! <small>(aperto de mão)</small></blockquote>
       <p class="cad-sub">Documentos para garantir a vaga</p><div class="cad-linha">${DOCUMENTOS.map((d, i) => chk(f, 'doc' + i, esc(d))).join('')}</div>
-      <div class="cad-grid"><label>Vagas restantes nesta turma ${inp(f, 'vagas', 'inputmode="numeric" placeholder="só o número real"')}</label>
-      <div class="cad-linha">Costuma pagar suas compras: ${PAGAMENTOS.map(([v, n]) => rad(f, 'pagamento', v, n)).join('')}</div></div>`)}
+      <div class="cad-grid"><label>Vagas restantes nesta turma ${inp(f, 'vagas', 'inputmode="numeric" placeholder="só o número real"')}</label></div>`)}
 
     ${sec(4, 'Investimento', investHTML(f))}
 
@@ -191,6 +210,7 @@ function fichaHTML(l) {
 
     ${sec('✓', 'Explicações finais', `<div class="cad-ben">${EXPLICACOES.map((e, i) => chk(f, 'e' + i, esc(e))).join('')}</div>
       <div class="cad-aval"><span>Como você avalia seu atendimento?</span>${AVALIACAO.map(([v, em, n]) => `<label class="cad-face"><input type="radio" name="r-aval" data-f="aval" value="${v}"${f.aval === v ? ' checked' : ''}><span aria-label="${n}">${em}</span></label>`).join('')}</div>`)}
+    </div></details>
   </div>`;
 }
 
@@ -326,6 +346,7 @@ function escolherLead(ctx) {
 }
 
 export function mount(root, ctx) {
+  root.addEventListener('toggle', (e) => { if (e.target.matches?.('.cad-mais')) maisAberto = e.target.open; }, true);
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button, [data-abrir]'); if (!b) return;
     if (b.dataset.cab) { aba = b.dataset.cab; if (aba !== 'ficha') fichaId = null; return ctx.refresh(); }
